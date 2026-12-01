@@ -658,3 +658,70 @@ export interface StorageAdapter {
     expiresAt: string,
   ): Promise<void>;
 }
+
+/**
+ * Page-level server view-model DTOs shared between Coordinator wiring (`src/lib/app-data.ts`)
+ * and `@web` App Router pages & OG share card routes.
+ */
+export interface DashboardPageData {
+  asOfIso: string | null;
+  solPriceUsd: number | null;
+  tierReport: TierCapabilityReport;
+  latestSync: SyncRunRecord | null;
+  totalTokens: number;
+  activeLaunchpadCount: number;
+  overallOutcomeCounts: Record<OutcomeClass, number>;
+  overallSurvival1d: SurvivalHorizonStat;
+  overallSurvival7d: SurvivalHorizonStat;
+  overallSurvival30d: SurvivalHorizonStat;
+  overallMedianScore: number | null;
+  leaderboard: LaunchpadLeaderboardRow[];
+  weeklyCohorts: CohortPoint[];
+  dailyCohorts: CohortPoint[];
+  formulaSpec: ScoringFormulaSpec;
+  weeklyNote: WeeklyInsightNote;
+  topThrivingTokens: TokenWithOutcome[];
+  notableDeadTokens: TokenWithOutcome[];
+}
+
+export interface LaunchpadPageData {
+  launchpad: LaunchpadDefinition;
+  asOfIso: string | null;
+  tierReport: TierCapabilityReport;
+  summary: LaunchpadLeaderboardRow;
+  weeklyCohorts: CohortPoint[];
+  dailyCohorts: CohortPoint[];
+  tokens: TokenWithOutcome[];
+  formulaSpec: ScoringFormulaSpec;
+}
+
+export interface TokenPageData {
+  token: TokenWithOutcome;
+  launchpad: LaunchpadDefinition;
+  asOfIso: string | null;
+  tierReport: TierCapabilityReport;
+  dailyOhlcv: OhlcvCandle[];
+  hourlyOhlcv: OhlcvCandle[];
+  snapshots: TokenSnapshotPoint[];
+  formulaSpec: ScoringFormulaSpec;
+}
+
+export interface LaunchpadOgData {
+  launchpad: LaunchpadDefinition;
+  summary: LaunchpadLeaderboardRow;
+  asOfDate: string;
+  tier: ApiTier;
+}
+
+export interface CohortOgData {
+  cohort: CohortPoint;
+  asOfDate: string;
+  tier: ApiTier;
+  topLaunchpads: Array<{
+    name: string;
+    tokenCount: number;
+    survival7dPct: number | null;
+    medianScore: number | null;
+  }>;
+}
+
