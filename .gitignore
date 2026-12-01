@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+build/
+.next/
+.turbo/
+.vercel/
+*.log
+.DS_Store
+*.db
+*.db-wal
+*.db-shm
