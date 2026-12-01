@@ -140,7 +140,7 @@ export async function GET(
                 color: "#64748b",
               }}
             >
-              As of {asOfDate}
+              {`As of ${asOfDate}`}
             </span>
           </div>
         </div>
@@ -211,7 +211,7 @@ export async function GET(
               label: "Median Score",
               value:
                 summary.medianScore !== null
-                  ? `${Math.round(summary.medianScore)}/100`
+                  ? `${summary.medianScore.toFixed(1)}/100`
                   : "—",
               sub: summary.medianOutcomeClass ?? "No data",
               color: "#f1f5f9",
@@ -289,7 +289,7 @@ export async function GET(
             >
               {outcomeSegments.map((seg) => (
                 <span key={seg.key} style={{ color: seg.color }}>
-                  {seg.key}: {fmtCount(seg.count)}
+                  {`${seg.key}: ${fmtCount(seg.count)}`}
                 </span>
               ))}
             </div>

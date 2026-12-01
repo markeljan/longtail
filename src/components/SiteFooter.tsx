@@ -26,9 +26,14 @@ export function SiteFooter() {
           <Link href="/#weekly-note" className="hover:text-text-primary">
             Weekly Research Note
           </Link>
-          <Link href="/api/og/cohort/latest" className="hover:text-text-primary">
+          <a
+            href="/api/og/cohort/latest"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-text-primary"
+          >
             Latest Cohort OG Card
-          </Link>
+          </a>
         </div>
       </div>
     </footer>

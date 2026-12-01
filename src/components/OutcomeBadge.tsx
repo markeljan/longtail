@@ -59,7 +59,7 @@ export function OutcomeBadge({
           }`}
           title="Composite survival & quality score (0–100)"
         >
-          {Math.round(score)}
+          {score.toFixed(1)}
           <span className="ml-0.5 text-[10px] text-text-muted">/100</span>
         </span>
       ) : null}

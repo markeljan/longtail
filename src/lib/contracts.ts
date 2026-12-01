@@ -421,7 +421,7 @@ export const OUTCOME_CLASS_META: Readonly<Record<OutcomeClass, OutcomeClassMeta>
     label: "Surviving",
     shortLabel: "Surviving",
     description:
-      "Retains meaningful tradable liquidity and active organic volume beyond launch hype (score 45-69 or active liquidity >= $10k and 24h volume >= $1k).",
+      "Retains meaningful tradable liquidity and active organic volume beyond launch hype (score >= 45 with reserve >= $5,000 and 24h volume >= $500).",
     colorHex: "#38bdf8",
   },
   zombie: {

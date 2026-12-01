@@ -549,14 +549,15 @@ export function CohortSurvivalChart({
 
             {inspectedCohort ? (
               <div className="mt-4 border-t border-border-hairline pt-3">
-                <Link
+                <a
                   href={`/api/og/cohort/${inspectedCohort.cohortKey}`}
                   target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-border-strong bg-bg-surface px-3 py-1.5 text-xs font-medium text-text-primary transition-colors hover:border-status-surviving/60 hover:text-status-surviving"
                 >
                   <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Open Cohort Share Card (PNG)</span>
-                </Link>
+                </a>
               </div>
             ) : null}
           </aside>

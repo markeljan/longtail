@@ -178,7 +178,7 @@ export async function GET(
               {pt.granularity === "week" ? "Weekly Cohort" : "Daily Cohort"}
             </span>
             <span style={{ fontSize: "16px", color: "#64748b" }}>
-              As of {asOfDate} ({tier})
+              {`As of ${asOfDate} (${tier})`}
             </span>
           </div>
         </div>
@@ -191,14 +191,13 @@ export async function GET(
             gap: "6px",
           }}
         >
-          <div style={{ fontSize: "48px", fontWeight: 700 }}>
-            Cohort {pt.cohortKey}
+          <div style={{ display: "flex", fontSize: "48px", fontWeight: 700 }}>
+            {`Cohort ${pt.cohortKey}`}
           </div>
-          <div style={{ fontSize: "21px", color: "#94a3b8" }}>
-            {fmtCount(pt.tokenCount)} Solana tokens launched •{" "}
-            {outcomeSegments
+          <div style={{ display: "flex", fontSize: "21px", color: "#94a3b8" }}>
+            {`${fmtCount(pt.tokenCount)} Solana tokens launched • ${outcomeSegments
               .map((s) => `${s.key} ${fmtCount(s.count)}`)
-              .join(" • ")}
+              .join(" • ")}`}
           </div>
         </div>
 
@@ -233,7 +232,7 @@ export async function GET(
               label: "Median Score",
               value:
                 pt.medianScore !== null
-                  ? `${Math.round(pt.medianScore)}/100`
+                  ? `${pt.medianScore.toFixed(1)}/100`
                   : "—",
               sub: "Composite quality",
               color: "#f1f5f9",
@@ -357,7 +356,7 @@ export async function GET(
                     {lp.name}
                   </span>
                   <span style={{ color: "#94a3b8" }}>
-                    {lp.tokenCount} • 7d {fmtPct(lp.survival7dPct)}
+                    {`${lp.tokenCount} • 7d ${fmtPct(lp.survival7dPct)}`}
                   </span>
                 </div>
               ))}

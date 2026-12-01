@@ -44,7 +44,7 @@ export async function generateMetadata({
   const { token, launchpad } = data;
   return {
     title: `${token.symbol} (${token.name}) — ${launchpad.shortName} | Launchpad Survival`,
-    description: `Onchain survival score ${Math.round(token.outcome.score)}/100 (${token.outcome.outcomeClass}) for ${token.symbol} launched on ${launchpad.name}, powered by CoinGecko API & GeckoTerminal.`,
+    description: `Onchain survival score ${token.outcome.score.toFixed(1)}/100 (${token.outcome.outcomeClass}) for ${token.symbol} launched on ${launchpad.name}, powered by CoinGecko API & GeckoTerminal.`,
   };
 }
 
@@ -358,7 +358,7 @@ export default async function TokenDetailPage({
                     Total Composite Score
                   </td>
                   <td className="font-numeric py-3 pl-3 text-right text-base font-semibold text-text-primary">
-                    {Math.round(outcome.score)}/100
+                    {outcome.score.toFixed(1)}/100
                   </td>
                 </tr>
               </tfoot>

@@ -86,7 +86,7 @@ export function formatScore(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return "—";
   }
-  return `${Math.round(value)}`;
+  return value.toFixed(1);
 }
 
 export function formatDays(value: number | null | undefined): string {

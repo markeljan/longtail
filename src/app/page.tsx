@@ -87,14 +87,15 @@ export default async function HomePage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <Link
+              <a
                 href={`/api/og/cohort/${latestCohortKey}`}
                 target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-medium text-text-primary transition-colors hover:border-status-surviving/60 hover:text-status-surviving"
               >
                 <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Shareable Latest Cohort Card</span>
-              </Link>
+              </a>
               <Link
                 href="#methodology"
                 className="inline-flex items-center gap-1.5 rounded-md border border-border-hairline bg-bg-elevated/60 px-3.5 py-2 text-xs font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
@@ -261,14 +262,15 @@ export default async function HomePage() {
           />
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <CoinGeckoAttribution variant="inline" />
-            <Link
+            <a
               href={`/api/og/cohort/${latestCohortKey}`}
               target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs font-medium text-status-surviving hover:underline"
             >
               <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Share latest cohort PNG ({latestCohortKey})</span>
-            </Link>
+            </a>
           </div>
         </section>
 
