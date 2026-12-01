@@ -1,0 +1,513 @@
+{
+  "generated_at_utc": "2026-12-01T23:04:36Z",
+  "network": "solana",
+  "total_fixtures": 63,
+  "sanitized": true,
+  "notes": "All fixtures are verbatim HTTP response bodies captured without API keys or secrets; no request headers are stored.",
+  "fixtures": [
+    {
+      "file": "cg-onchain-categories-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/categories",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:52:30Z",
+      "bytes": 216,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/categories returns 401 without API key."
+    },
+    {
+      "file": "cg-onchain-dex-pumpfun-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/networks/solana/dexes/pump-fun/pools",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:55:24Z",
+      "bytes": 216,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/networks/solana/dexes/{dex}/pools returns 401 without API key."
+    },
+    {
+      "file": "cg-onchain-megafilter-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/pools/megafilter?networks=solana",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:55:09Z",
+      "bytes": 216,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/pools/megafilter returns 401 without API key."
+    },
+    {
+      "file": "cg-onchain-ohlcv-day-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/networks/solana/pools/Fe7bpDYCs74GqiCUF14HwgUMToPKV1d9mDYVX5BTohFr/ohlcv/day",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:55:40Z",
+      "bytes": 216,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/networks/solana/pools/{addr}/ohlcv/day returns 401 without API key."
+    },
+    {
+      "file": "cg-onchain-solana-dexes-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/networks/solana/dexes",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:51:24Z",
+      "bytes": 216,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/networks/solana/dexes returns 401 without API key."
+    },
+    {
+      "file": "cg-onchain-solana-new-pools-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/networks/solana/new_pools",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:51:26Z",
+      "bytes": 32531,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/networks/solana/new_pools works keyless with GeckoTerminal JSON:API schema."
+    },
+    {
+      "file": "cg-onchain-solana-pools-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/networks/solana/pools",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:54:54Z",
+      "bytes": 216,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/networks/solana/pools returns 401 without API key."
+    },
+    {
+      "file": "cg-onchain-token-detail-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/networks/solana/tokens/2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:55:55Z",
+      "bytes": 216,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/networks/solana/tokens/{addr} returns 401 without API key."
+    },
+    {
+      "file": "cg-onchain-token-info-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/networks/solana/tokens/Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump/info",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:52:32Z",
+      "bytes": 216,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/networks/solana/tokens/{addr}/info returns 401 without API key."
+    },
+    {
+      "file": "cg-onchain-top-holders-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/networks/solana/tokens/Dfh5DzRgSvvCFDoYc2ciTkMrbDfRKybA4SoFbPmApump/top_holders",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:52:34Z",
+      "bytes": 216,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/networks/solana/tokens/{addr}/top_holders returns 401 without API key."
+    },
+    {
+      "file": "cg-onchain-trending-pools-probe.json",
+      "source_url": "https://api.coingecko.com/api/v3/onchain/networks/solana/trending_pools",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:03:29Z",
+      "bytes": 33598,
+      "purpose": "Live probe confirming CoinGecko /api/v3/onchain/networks/solana/trending_pools works keyless."
+    },
+    {
+      "file": "cg-pro-megafilter-no-key.json",
+      "source_url": "https://pro-api.coingecko.com/api/v3/onchain/pools/megafilter?networks=solana",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:52:36Z",
+      "bytes": 65,
+      "purpose": "Live probe confirming Pro API host returns error_code 10002 API Key Missing without an API key."
+    },
+    {
+      "file": "cg-public-coins-categories.json",
+      "source_url": "https://api.coingecko.com/api/v3/coins/categories?order=market_cap_desc",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:51:22Z",
+      "bytes": 357426,
+      "purpose": "Verify CoinGecko public /coins/categories works keyless (includes solana-meme-coins, pump-fun, launchpad categories)."
+    },
+    {
+      "file": "cg-public-coins-markets.json",
+      "source_url": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=solana",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:51:20Z",
+      "bytes": 760,
+      "purpose": "Verify CoinGecko public /coins/markets works keyless for SOL market cap, FDV, and 24h volume."
+    },
+    {
+      "file": "cg-public-simple-price.json",
+      "source_url": "https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:51:18Z",
+      "bytes": 24,
+      "purpose": "Verify CoinGecko public /simple/price works keyless for SOL spot USD price."
+    },
+    {
+      "file": "gt-categories-probe.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/categories",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T23:00:16Z",
+      "bytes": 109,
+      "purpose": "Live probe confirming onchain categories returns 401 Unauthorized on GeckoTerminal public v2 (Analyst+ on CoinGecko Pro API)."
+    },
+    {
+      "file": "gt-dex-bags-fm-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/bags-fm/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:55:32Z",
+      "bytes": 37136,
+      "purpose": "Top 20 Bags.fm launchpad pools on Solana."
+    },
+    {
+      "file": "gt-dex-boop-fun-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/boop-fun/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:54:48Z",
+      "bytes": 7674,
+      "purpose": "Boop.fun launchpad pools on Solana (4 historical pools)."
+    },
+    {
+      "file": "gt-dex-clanker-solana-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/clanker-solana/pools",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:02:35Z",
+      "bytes": 11,
+      "purpose": "Clanker (Solana) DEX probe returning empty data array."
+    },
+    {
+      "file": "gt-dex-daos-fun-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/daos-fun/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:55:37Z",
+      "bytes": 2244,
+      "purpose": "Daos.fun launchpad pools on Solana (1 pool)."
+    },
+    {
+      "file": "gt-dex-heaven-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/heaven/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:53:31Z",
+      "bytes": 25,
+      "purpose": "Heaven DEX probe returning empty data array (0 active top pools)."
+    },
+    {
+      "file": "gt-dex-letsbonk-fun-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/letsbonk-fun/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:53:18Z",
+      "bytes": 38801,
+      "purpose": "Top 20 letsbonk.fun pools on Solana."
+    },
+    {
+      "file": "gt-dex-memefun-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/memefun/pools",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:03:19Z",
+      "bytes": 11,
+      "purpose": "Meme.fun DEX probe returning empty data array."
+    },
+    {
+      "file": "gt-dex-meteora-damm-v2-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/meteora-damm-v2/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:54:43Z",
+      "bytes": 37955,
+      "purpose": "Top 20 Meteora DAMM V2 pools (includes graduated launchpad pools and AMM pairs)."
+    },
+    {
+      "file": "gt-dex-meteora-dbc-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/meteora-dbc/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:54:38Z",
+      "bytes": 36355,
+      "purpose": "Top 20 Meteora Dynamic Bonding Curve (DBC) pools on Solana."
+    },
+    {
+      "file": "gt-dex-moonit-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/moonit/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:55:27Z",
+      "bytes": 36324,
+      "purpose": "Top 20 Moonit launchpad pools on Solana."
+    },
+    {
+      "file": "gt-dex-moonshot-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/moonshot/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:54:53Z",
+      "bytes": 37828,
+      "purpose": "Top 20 Moonshot launchpad pools on Solana."
+    },
+    {
+      "file": "gt-dex-printr-v2-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/printr-v2/pools",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:03:24Z",
+      "bytes": 1553,
+      "purpose": "Printr V2 launchpad probe (1 pool)."
+    },
+    {
+      "file": "gt-dex-pump-fun-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/pump-fun/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:53:10Z",
+      "bytes": 39686,
+      "purpose": "Top 20 Pump.fun bonding-curve pools on Solana."
+    },
+    {
+      "file": "gt-dex-pumpswap-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/pumpswap/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:53:13Z",
+      "bytes": 39424,
+      "purpose": "Top 20 PumpSwap (graduated Pump.fun AMM) pools on Solana."
+    },
+    {
+      "file": "gt-dex-raydium-launchlab-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/raydium-launchlab/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:54:33Z",
+      "bytes": 40671,
+      "purpose": "Top 20 Raydium Launchlab pools on Solana."
+    },
+    {
+      "file": "gt-dex-raydium-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/raydium/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:56:16Z",
+      "bytes": 41517,
+      "purpose": "Top 20 Raydium classic AMM pools (graduation destination for legacy launchpads)."
+    },
+    {
+      "file": "gt-dex-stonkfun-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/stonkfun/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:55:42Z",
+      "bytes": 41731,
+      "purpose": "Top 20 StonkFun launchpad pools on Solana."
+    },
+    {
+      "file": "gt-dex-token-mill-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/token-mill/pools",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:03:14Z",
+      "bytes": 11,
+      "purpose": "Token Mill DEX probe returning empty data array."
+    },
+    {
+      "file": "gt-dex-virtuals-solana-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/virtuals-solana/pools",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:02:30Z",
+      "bytes": 1471,
+      "purpose": "Virtuals (Solana) launchpad probe (1 pool)."
+    },
+    {
+      "file": "gt-dex-wavebreak-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes/wavebreak/pools",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:02:40Z",
+      "bytes": 11,
+      "purpose": "Wavebreak DEX probe returning empty data array."
+    },
+    {
+      "file": "gt-megafilter-probe.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/pools/megafilter?networks=solana",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T23:00:20Z",
+      "bytes": 109,
+      "purpose": "Live probe confirming pools/megafilter returns 401 Unauthorized on GeckoTerminal public v2 (Analyst+ on CoinGecko Pro API)."
+    },
+    {
+      "file": "gt-ohlcv-day-bonding.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/pools/6yCYWHUuYt38uzSEFwrx2nPcDULAzqjvursxFFxSC3tr/ohlcv/day?aggregate=1&limit=100",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:57:26Z",
+      "bytes": 1352,
+      "purpose": "Daily OHLCV candles (8 days) for Pump.fun bonding-curve pool $Fusion/SOL."
+    },
+    {
+      "file": "gt-ohlcv-day-graduated.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/pools/Fe7bpDYCs74GqiCUF14HwgUMToPKV1d9mDYVX5BTohFr/ohlcv/day?aggregate=1&limit=100",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:56:47Z",
+      "bytes": 6914,
+      "purpose": "Daily OHLCV candles (56 days) for graduated PumpSwap pool CLAUDIA/SOL."
+    },
+    {
+      "file": "gt-ohlcv-hour-bonding.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/pools/6yCYWHUuYt38uzSEFwrx2nPcDULAzqjvursxFFxSC3tr/ohlcv/hour?aggregate=1&limit=100",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:57:31Z",
+      "bytes": 12410,
+      "purpose": "Hourly OHLCV candles (100 hours) for Pump.fun bonding-curve pool $Fusion/SOL."
+    },
+    {
+      "file": "gt-ohlcv-hour-graduated.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/pools/Fe7bpDYCs74GqiCUF14HwgUMToPKV1d9mDYVX5BTohFr/ohlcv/hour?aggregate=1&limit=100",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:57:21Z",
+      "bytes": 11963,
+      "purpose": "Hourly OHLCV candles (100 hours) for graduated PumpSwap pool CLAUDIA/SOL."
+    },
+    {
+      "file": "gt-pool-bonding-pumpfun.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/pools/6yCYWHUuYt38uzSEFwrx2nPcDULAzqjvursxFFxSC3tr?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:56:37Z",
+      "bytes": 2551,
+      "purpose": "Single-pool detail for 7-day-old Pump.fun bonding-curve pool $Fusion/SOL (includes launchpad_details)."
+    },
+    {
+      "file": "gt-pool-graduated-pumpswap.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/pools/Fe7bpDYCs74GqiCUF14HwgUMToPKV1d9mDYVX5BTohFr?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:56:33Z",
+      "bytes": 2541,
+      "purpose": "Single-pool detail for graduated PumpSwap pool CLAUDIA/SOL (created 2026-10-07)."
+    },
+    {
+      "file": "gt-pool-info-graduated.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/pools/Fe7bpDYCs74GqiCUF14HwgUMToPKV1d9mDYVX5BTohFr/info",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:56:42Z",
+      "bytes": 3597,
+      "purpose": "Pool tokens info endpoint returning base and quote token metadata, GT scores, holders, and security fields."
+    },
+    {
+      "file": "gt-pool-trades-graduated.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/pools/Fe7bpDYCs74GqiCUF14HwgUMToPKV1d9mDYVX5BTohFr/trades",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:01:12Z",
+      "bytes": 286645,
+      "purpose": "Recent 300 DEX trades for graduated PumpSwap pool CLAUDIA/SOL."
+    },
+    {
+      "file": "gt-search-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/search/pools?query=bonk&network=solana&include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:01:08Z",
+      "bytes": 35081,
+      "purpose": "Onchain pool search on Solana by token symbol/name/address."
+    },
+    {
+      "file": "gt-simple-token-price.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/simple/networks/solana/token_price/2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM,EFXC6P572dNJgN8heXwd2uDcF5wn2fgA124jLhVspump?include_market_cap=true&include_24hr_vol=true&include_24hr_price_change=true&include_total_reserve_in_usd=true",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:01:02Z",
+      "bytes": 986,
+      "purpose": "Batch onchain token price lookup with market cap, 24h volume, 24h change, and total reserve."
+    },
+    {
+      "file": "gt-solana-dexes-page1.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/dexes?page=1",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:52:43Z",
+      "bytes": 2872,
+      "purpose": "Full list of 40 Solana DEXes indexed on GeckoTerminal (single page, links.next is null)."
+    },
+    {
+      "file": "gt-solana-new-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/new_pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:52:45Z",
+      "bytes": 38192,
+      "purpose": "20 newest Solana pools on GeckoTerminal with included base_token, quote_token, and dex resources."
+    },
+    {
+      "file": "gt-solana-top-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:52:47Z",
+      "bytes": 38340,
+      "purpose": "Top 20 Solana pools on GeckoTerminal with included token and dex metadata."
+    },
+    {
+      "file": "gt-solana-trending-pools.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:52:50Z",
+      "bytes": 42065,
+      "purpose": "Top 20 trending Solana pools on GeckoTerminal."
+    },
+    {
+      "file": "gt-token-detail-bonding.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/EFXC6P572dNJgN8heXwd2uDcF5wn2fgA124jLhVspump",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:58:49Z",
+      "bytes": 880,
+      "purpose": "Token market data for non-graduated Pump.fun token $Fusion (market_cap_usd null, graduation_percentage 75.13)."
+    },
+    {
+      "file": "gt-token-detail-graduated.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:58:05Z",
+      "bytes": 1066,
+      "purpose": "Token market data (total_supply, total_reserve_in_usd, market_cap_usd, launchpad_details, top_pools) for CLAUDIA."
+    },
+    {
+      "file": "gt-token-info-bagsfm.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/xVdRtieefzFE2nMsbtJ7WWBxrKJzrz9g92xhBxqBAGS/info",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:59:32Z",
+      "bytes": 1388,
+      "purpose": "Token info metadata and launchpad_details for Bags.fm token ADA."
+    },
+    {
+      "file": "gt-token-info-bonding.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/EFXC6P572dNJgN8heXwd2uDcF5wn2fgA124jLhVspump/info",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:58:53Z",
+      "bytes": 1535,
+      "purpose": "Token info metadata and active bonding-curve launchpad_details for Pump.fun token $Fusion."
+    },
+    {
+      "file": "gt-token-info-boopfun.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/QiCfR5icCCvyPwwehfiZ7hkTkToksvifoG1ArKKboop/info",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:02:26Z",
+      "bytes": 1791,
+      "purpose": "Token info metadata and launchpad_details for Boop.fun token CRUMZY (gt_category_ids includes boopfun-launchpad)."
+    },
+    {
+      "file": "gt-token-info-graduated.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM/info",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:58:09Z",
+      "bytes": 2056,
+      "purpose": "Token info metadata, GT score, holder distribution, mint/freeze authority, dev holding, and completed launchpad_details for CLAUDIA."
+    },
+    {
+      "file": "gt-token-info-launchlab.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/FkP1aXNU4SsqxbFVPLKtYPV5f7gjPtmoq1dgAg5fR61D/info",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:01:17Z",
+      "bytes": 1320,
+      "purpose": "Token info metadata and launchpad_details for Raydium Launchlab token 2011."
+    },
+    {
+      "file": "gt-token-info-letsbonk.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/9a5ViUFaTXS8Rofnj317UCXD8XifGHjDpSPjbrWgbonk/info",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:59:28Z",
+      "bytes": 1404,
+      "purpose": "Token info metadata and launchpad_details for letsbonk.fun token charity."
+    },
+    {
+      "file": "gt-token-info-meteoradbc.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/3bXMqHmquj8ky8JmPAje96TcxCxnqW7LxU7oVbEbh6jQ/info",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:59:37Z",
+      "bytes": 1219,
+      "purpose": "Token info metadata showing completed Meteora DBC graduation and migrated_destination_pool_address."
+    },
+    {
+      "file": "gt-token-info-moonshot.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/F1r5AqRj8bJyzM4nUZpVBH1JQT8ToR4Rvjj2YwxHmoon/info",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T23:01:51Z",
+      "bytes": 1843,
+      "purpose": "Token info metadata and launchpad_details for Moonshot token ONELOVE."
+    },
+    {
+      "file": "gt-token-pools-graduated.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM/pools?include=base_token,quote_token,dex",
+      "http_status": 200,
+      "timestamp_utc": "2026-12-01T22:58:14Z",
+      "bytes": 38047,
+      "purpose": "Top 20 pools for graduated token CLAUDIA across PumpSwap, Meteora, Raydium CLMM, and Pump.fun."
+    },
+    {
+      "file": "gt-top-holders-probe.json",
+      "source_url": "https://api.geckoterminal.com/api/v2/networks/solana/tokens/2j5SaS7xy776qCBpyPQbZjyQSAtKiFgrwjfErthnW2ZM/top_holders",
+      "http_status": 401,
+      "timestamp_utc": "2026-12-01T22:59:42Z",
+      "bytes": 109,
+      "purpose": "Live probe confirming top_holders returns 401 Unauthorized on GeckoTerminal public v2 (Analyst+ on CoinGecko Pro API)."
+    }
+  ]
+}

@@ -1,0 +1,660 @@
+/**
+ * Shared domain contracts for Launchpad Survival (Solana × CoinGecko API).
+ *
+ * Intentionally runtime-agnostic (no `server-only`, `node:sqlite`, or fetch imports)
+ * so pure scoring modules, storage adapters, server pages, and client components
+ * can share a single canonical set of types and launchpad metadata.
+ */
+
+export type ApiTier = "public" | "demo" | "analyst";
+
+export type DataSourceTag =
+  | "coingecko-pro"
+  | "coingecko-public"
+  | "geckoterminal-public";
+
+export type LaunchpadVenueType = "bonding_curve" | "graduated_amm";
+
+export type LaunchpadSlug =
+  | "pump-fun"
+  | "pumpswap"
+  | "raydium-launchlab"
+  | "letsbonk-fun"
+  | "meteora-dbc"
+  | "bags-fm"
+  | "moonshot"
+  | "moonit"
+  | "stonkfun"
+  | "boop-fun"
+  | "daos-fun"
+  | "virtuals-solana"
+  | "printr-v2";
+
+export interface LaunchpadDefinition {
+  slug: LaunchpadSlug;
+  dexId: string;
+  name: string;
+  shortName: string;
+  venueType: LaunchpadVenueType;
+  description: string;
+  accentColor: string;
+  graduationDexId?: string;
+  parentLaunchpadSlug?: LaunchpadSlug;
+  mintSuffix?: string;
+}
+
+/**
+ * Verified active Solana launchpads observed in CoinGecko / GeckoTerminal
+ * `GET /networks/solana/dexes` and per-DEX pool probes (see docs/api-matrix.md).
+ */
+export const SOLANA_LAUNCHPADS: readonly LaunchpadDefinition[] = [
+  {
+    slug: "pump-fun",
+    dexId: "pump-fun",
+    name: "Pump.fun",
+    shortName: "Pump.fun",
+    venueType: "bonding_curve",
+    description:
+      "Solana's largest bonding-curve token launchpad; tokens graduate to PumpSwap upon curve completion.",
+    accentColor: "#10b981",
+    graduationDexId: "pumpswap",
+    mintSuffix: "pump",
+  },
+  {
+    slug: "pumpswap",
+    dexId: "pumpswap",
+    name: "PumpSwap (Pump.fun Graduated)",
+    shortName: "PumpSwap",
+    venueType: "graduated_amm",
+    description:
+      "Native AMM destination for graduated Pump.fun tokens, tracking post-graduation survival and retention.",
+    accentColor: "#34d399",
+    parentLaunchpadSlug: "pump-fun",
+    mintSuffix: "pump",
+  },
+  {
+    slug: "raydium-launchlab",
+    dexId: "raydium-launchlab",
+    name: "Raydium Launchlab",
+    shortName: "Launchlab",
+    venueType: "bonding_curve",
+    description:
+      "Raydium's native Solana token launchpad with direct Raydium AMM migration paths.",
+    accentColor: "#38bdf8",
+  },
+  {
+    slug: "letsbonk-fun",
+    dexId: "letsbonk-fun",
+    name: "letsbonk.fun",
+    shortName: "letsbonk",
+    venueType: "bonding_curve",
+    description:
+      "BONK-ecosystem Solana launchpad pairing launches against SOL, BONK, and USD1.",
+    accentColor: "#f59e0b",
+    mintSuffix: "bonk",
+  },
+  {
+    slug: "meteora-dbc",
+    dexId: "meteora-dbc",
+    name: "Meteora DBC",
+    shortName: "Meteora DBC",
+    venueType: "bonding_curve",
+    description:
+      "Meteora Dynamic Bonding Curve infrastructure powering multi-frontend launches that migrate to Meteora DAMM V2.",
+    accentColor: "#a78bfa",
+    graduationDexId: "meteora-damm-v2",
+  },
+  {
+    slug: "bags-fm",
+    dexId: "bags-fm",
+    name: "Bags.fm",
+    shortName: "Bags.fm",
+    venueType: "bonding_curve",
+    description:
+      "Creator-fee Solana launchpad issuing BAGS-suffixed mints with creator royalty mechanics.",
+    accentColor: "#22d3ee",
+    mintSuffix: "BAGS",
+  },
+  {
+    slug: "moonshot",
+    dexId: "moonshot",
+    name: "Moonshot",
+    shortName: "Moonshot",
+    venueType: "bonding_curve",
+    description:
+      "DEX Screener-integrated Solana launchpad with SOL and USDC bonding-curve launches.",
+    accentColor: "#f472b6",
+    mintSuffix: "moon",
+  },
+  {
+    slug: "moonit",
+    dexId: "moonit",
+    name: "Moonit",
+    shortName: "Moonit",
+    venueType: "bonding_curve",
+    description:
+      "Solana meme-token bonding curve venue issuing moon-suffixed mints.",
+    accentColor: "#fb7185",
+    mintSuffix: "moon",
+  },
+  {
+    slug: "stonkfun",
+    dexId: "stonkfun",
+    name: "StonkFun",
+    shortName: "StonkFun",
+    venueType: "bonding_curve",
+    description:
+      "Solana launchpad pairing token curves against STONK and SOL.",
+    accentColor: "#fbbf24",
+  },
+  {
+    slug: "boop-fun",
+    dexId: "boop-fun",
+    name: "Boop.fun",
+    shortName: "Boop.fun",
+    venueType: "bonding_curve",
+    description:
+      "Solana token launchpad issuing boop-suffixed mints (historically active cohort).",
+    accentColor: "#c084fc",
+    mintSuffix: "boop",
+  },
+  {
+    slug: "daos-fun",
+    dexId: "daos-fun",
+    name: "Daos.fun",
+    shortName: "Daos.fun",
+    venueType: "bonding_curve",
+    description:
+      "Solana fund/DAO token launchpad issuing daos-suffixed mints.",
+    accentColor: "#60a5fa",
+    mintSuffix: "daos",
+  },
+  {
+    slug: "virtuals-solana",
+    dexId: "virtuals-solana",
+    name: "Virtuals (Solana)",
+    shortName: "Virtuals",
+    venueType: "bonding_curve",
+    description:
+      "AI-agent token launchpad on Solana quoting against VIRTUAL.",
+    accentColor: "#2dd4bf",
+    mintSuffix: "virt",
+  },
+  {
+    slug: "printr-v2",
+    dexId: "printr-v2",
+    name: "Printr V2",
+    shortName: "Printr V2",
+    venueType: "bonding_curve",
+    description:
+      "Solana bonding-curve launchpad issuing brrr-suffixed mints.",
+    accentColor: "#f97316",
+    mintSuffix: "brrr",
+  },
+] as const;
+
+/**
+ * Additional Solana launchpad DEX IDs returned by `/networks/solana/dexes`
+ * that currently returned 0 pools in live probes (tracked transparently).
+ */
+export const INACTIVE_SOLANA_LAUNCHPADS: readonly {
+  dexId: string;
+  name: string;
+}[] = [
+  { dexId: "heaven", name: "Heaven" },
+  { dexId: "clanker-solana", name: "Clanker (Solana)" },
+  { dexId: "wavebreak", name: "Wavebreak" },
+  { dexId: "token-mill", name: "Token Mill" },
+  { dexId: "memefun", name: "Meme.fun" },
+] as const;
+
+export const LAUNCHPAD_BY_SLUG: Readonly<Record<LaunchpadSlug, LaunchpadDefinition>> =
+  Object.fromEntries(
+    SOLANA_LAUNCHPADS.map((lp) => [lp.slug, lp]),
+  ) as Record<LaunchpadSlug, LaunchpadDefinition>;
+
+export function isLaunchpadSlug(value: string): value is LaunchpadSlug {
+  return Object.prototype.hasOwnProperty.call(LAUNCHPAD_BY_SLUG, value);
+}
+
+export function getLaunchpadByDexId(dexId: string): LaunchpadDefinition | null {
+  return SOLANA_LAUNCHPADS.find((lp) => lp.dexId === dexId) ?? null;
+}
+
+export interface AnalystGateFeature {
+  id:
+    | "megafilter_cohorts"
+    | "top_holders_table"
+    | "holders_history_chart"
+    | "onchain_categories"
+    | "extended_ohlcv_history";
+  label: string;
+  endpoint: string;
+  available: boolean;
+  impact: string;
+}
+
+export interface TierCapabilityReport {
+  tier: ApiTier;
+  keyConfigured: boolean;
+  onchainHost: string;
+  marketHost: string;
+  features: AnalystGateFeature[];
+}
+
+export function buildTierCapabilityReport(tier: ApiTier): TierCapabilityReport {
+  const analystUnlocked = tier === "analyst";
+  const keyConfigured = tier !== "public";
+  return {
+    tier,
+    keyConfigured,
+    onchainHost: analystUnlocked
+      ? "https://pro-api.coingecko.com/api/v3/onchain"
+      : tier === "demo"
+        ? "https://api.coingecko.com/api/v3/onchain"
+        : "https://api.geckoterminal.com/api/v2",
+    marketHost: analystUnlocked
+      ? "https://pro-api.coingecko.com/api/v3"
+      : "https://api.coingecko.com/api/v3",
+    features: [
+      {
+        id: "megafilter_cohorts",
+        label: "Megafilter Cohort Sweeps",
+        endpoint: "GET /onchain/pools/megafilter",
+        available: analystUnlocked,
+        impact: analystUnlocked
+          ? "Unbiased server-side cohort slicing by pool creation age, liquidity, and DEX across Solana."
+          : "Pending Analyst key: current sync uses per-DEX pools + new_pools (top/recent pools per launchpad rather than exhaustive age-window sweeps).",
+      },
+      {
+        id: "top_holders_table",
+        label: "Top-40 Wallet Concentration & PnL",
+        endpoint: "GET /onchain/networks/solana/tokens/{address}/top_holders",
+        available: analystUnlocked,
+        impact: analystUnlocked
+          ? "Individual top-40 holder addresses, labels, USD balances, and optional PnL."
+          : "Pending Analyst key: token views use aggregate holder count and top-10/11-20/21-40 distribution buckets from /tokens/{address}/info.",
+      },
+      {
+        id: "holders_history_chart",
+        label: "Historical Holder Count Curve",
+        endpoint: "GET /onchain/networks/solana/tokens/{address}/holders_chart",
+        available: analystUnlocked,
+        impact: analystUnlocked
+          ? "7-day, 30-day, and max holder growth/attrition time series."
+          : "Pending Analyst key: single point-in-time holder count is captured per snapshot.",
+      },
+      {
+        id: "onchain_categories",
+        label: "Onchain Launchpad Categories",
+        endpoint: "GET /onchain/categories",
+        available: analystUnlocked,
+        impact: analystUnlocked
+          ? "CoinGecko onchain category taxonomy and category-filtered pools."
+          : "Pending Analyst key: launchpads are separated directly via verified Solana DEX IDs.",
+      },
+      {
+        id: "extended_ohlcv_history",
+        label: "Deep OHLCV (>6 months)",
+        endpoint: "GET /onchain/networks/solana/pools/{address}/ohlcv/day",
+        available: analystUnlocked,
+        impact: analystUnlocked
+          ? "Full historical candles back to Sept 2021 at 500 req/min."
+          : "Pending Analyst key: daily/hourly OHLCV covers up to 6 months on keyless GeckoTerminal rate limits.",
+      },
+    ],
+  };
+}
+
+export interface OhlcvCandle {
+  timestampSec: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volumeUsd: number;
+}
+
+export interface TopHolderEntry {
+  rank: number;
+  address: string;
+  label: string | null;
+  percentage: number | null;
+  valueUsd: number | null;
+  explorerUrl: string | null;
+}
+
+export interface TokenSecurityAndHolders {
+  holdersCount: number | null;
+  top10HolderPct: number | null;
+  holders11To20Pct: number | null;
+  holders21To40Pct: number | null;
+  holdersRestPct: number | null;
+  holdersLastUpdated: string | null;
+  mintAuthority: "yes" | "no" | null;
+  freezeAuthority: "yes" | "no" | null;
+  developerAddress: string | null;
+  developerHoldingPct: number | null;
+  gtScore: number | null;
+  gtVerified: boolean | null;
+  isHoneypot: string | null;
+  isNsfw: boolean | null;
+  graduationPct: number | null;
+  graduationCompleted: boolean | null;
+  graduationCompletedAt: string | null;
+  migratedDestinationPoolAddress: string | null;
+  coingeckoCoinId: string | null;
+  websites: string[];
+  twitterHandle: string | null;
+  telegramHandle: string | null;
+  discordUrl: string | null;
+  description: string | null;
+  /** Strictly Analyst-key-gated (`top_holders`); null when unavailable. */
+  topHoldersDetailed: TopHolderEntry[] | null;
+}
+
+export interface TokenPoolRecord {
+  tokenAddress: string;
+  poolAddress: string;
+  launchpadSlug: LaunchpadSlug;
+  dexId: string;
+  name: string;
+  symbol: string;
+  poolName: string;
+  imageUrl: string | null;
+  quoteTokenSymbol: string;
+  poolCreatedAt: string;
+  snapshotAt: string;
+  priceUsd: number | null;
+  fdvUsd: number | null;
+  marketCapUsd: number | null;
+  /** Uses marketCapUsd when non-null, otherwise fdvUsd. */
+  effectiveValuationUsd: number | null;
+  reserveUsd: number;
+  volume24hUsd: number;
+  volume6hUsd: number | null;
+  volume1hUsd: number | null;
+  txBuys24h: number;
+  txSells24h: number;
+  uniqueTraders24h: number | null;
+  priceChange24hPct: number | null;
+  lockedLiquidityPct: number | null;
+  securityAndHolders: TokenSecurityAndHolders | null;
+  dataSource: DataSourceTag;
+}
+
+export interface TokenSnapshotPoint {
+  tokenAddress: string;
+  poolAddress: string;
+  capturedAt: string;
+  priceUsd: number | null;
+  fdvUsd: number | null;
+  marketCapUsd: number | null;
+  reserveUsd: number;
+  volume24hUsd: number;
+  txBuys24h: number;
+  txSells24h: number;
+  uniqueTraders24h: number | null;
+}
+
+export type OutcomeClass = "dead" | "zombie" | "surviving" | "thriving";
+
+export interface OutcomeClassMeta {
+  key: OutcomeClass;
+  label: string;
+  shortLabel: string;
+  description: string;
+  colorHex: string;
+}
+
+export const OUTCOME_CLASS_META: Readonly<Record<OutcomeClass, OutcomeClassMeta>> = {
+  thriving: {
+    key: "thriving",
+    label: "Thriving",
+    shortLabel: "Thriving",
+    description:
+      "Strong liquidity depth, sustained trading volume, resilient valuation, and healthy onchain structure (score >= 70 with active liquidity & flow).",
+    colorHex: "#10b981",
+  },
+  surviving: {
+    key: "surviving",
+    label: "Surviving",
+    shortLabel: "Surviving",
+    description:
+      "Retains meaningful tradable liquidity and active organic volume beyond launch hype (score 45-69 or active liquidity >= $10k and 24h volume >= $1k).",
+    colorHex: "#38bdf8",
+  },
+  zombie: {
+    key: "zombie",
+    label: "Zombie",
+    shortLabel: "Zombie",
+    description:
+      "Pool still holds residual liquidity or trickle trades, but volume, participation, or valuation has severely decayed.",
+    colorHex: "#f59e0b",
+  },
+  dead: {
+    key: "dead",
+    label: "Dead",
+    shortLabel: "Dead",
+    description:
+      "Liquidity drained (< $1,000) or effectively untraded (< $100 24h volume with <= 2 trades) or collapsed near zero.",
+    colorHex: "#f43f5e",
+  },
+};
+
+export type ScoreComponentKey =
+  | "liquidity"
+  | "valuation"
+  | "volume"
+  | "drawdown"
+  | "holdersSecurity";
+
+export interface ScoreComponentBreakdown {
+  key: ScoreComponentKey;
+  label: string;
+  rawValueLabel: string;
+  available: boolean;
+  baseWeight: number;
+  effectiveWeight: number;
+  subScore: number | null;
+  weightedContribution: number;
+  missingReason?: string;
+}
+
+export interface ScoredTokenOutcome {
+  tokenAddress: string;
+  poolAddress: string;
+  launchpadSlug: LaunchpadSlug;
+  /** UTC YYYY-MM-DD derived from poolCreatedAt */
+  cohortDay: string;
+  /** UTC Monday YYYY-MM-DD representing the launch cohort week */
+  cohortWeek: string;
+  ageDays: number;
+  outcomeClass: OutcomeClass;
+  /** Deterministic 0-100 composite success score */
+  score: number;
+  components: ScoreComponentBreakdown[];
+  reweighted: boolean;
+  peakPriceUsd: number | null;
+  launchPriceUsd: number | null;
+  athDrawdownPct: number | null;
+  returnSinceLaunchPct: number | null;
+  peakValuationUsd: number | null;
+  /** Null when token is younger than the horizon; never fabricated */
+  survived1d: boolean | null;
+  survived7d: boolean | null;
+  survived30d: boolean | null;
+  /** Estimated days from launch to last active candle for dead tokens with OHLCV */
+  estimatedDaysToDeath: number | null;
+  hitMcap100k: boolean;
+  hitMcap1m: boolean;
+  hitMcap10m: boolean;
+  scoredAt: string;
+}
+
+export interface TokenWithOutcome extends TokenPoolRecord {
+  outcome: ScoredTokenOutcome;
+}
+
+export interface ScoringFormulaComponentSpec {
+  key: ScoreComponentKey;
+  label: string;
+  baseWeight: number;
+  optional: boolean;
+  description: string;
+  benchmarks: string;
+}
+
+export interface ScoringFormulaSpec {
+  version: string;
+  scale: { min: number; max: number };
+  survivalDefinition: {
+    minReserveUsd: number;
+    minVolume24hUsd: number;
+    minTx24h: number;
+    summary: string;
+  };
+  outcomeThresholds: {
+    thriving: string;
+    surviving: string;
+    zombie: string;
+    dead: string;
+  };
+  reweightingPolicy: string;
+  components: ScoringFormulaComponentSpec[];
+}
+
+export interface SurvivalHorizonStat {
+  eligibleCount: number;
+  survivedCount: number;
+  /** Null when eligibleCount === 0 (never fabricated) */
+  ratePct: number | null;
+}
+
+export interface LaunchpadLeaderboardRow {
+  launchpadSlug: LaunchpadSlug;
+  launchpadName: string;
+  shortName: string;
+  venueType: LaunchpadVenueType;
+  accentColor: string;
+  totalTokens: number;
+  survival1d: SurvivalHorizonStat;
+  survival7d: SurvivalHorizonStat;
+  survival30d: SurvivalHorizonStat;
+  medianScore: number | null;
+  medianOutcomeClass: OutcomeClass | null;
+  outcomeCounts: Record<OutcomeClass, number>;
+  milestoneShare100kPct: number | null;
+  milestoneShare1mPct: number | null;
+  milestoneShare10mPct: number | null;
+  medianDaysToDeath: number | null;
+  medianReserveUsd: number | null;
+  medianVolume24hUsd: number | null;
+  graduationRatePct: number | null;
+  graduationSampleCount: number;
+}
+
+export interface CohortPoint {
+  cohortKey: string;
+  granularity: "day" | "week";
+  launchpadSlug: LaunchpadSlug | "all";
+  tokenCount: number;
+  survival1d: SurvivalHorizonStat;
+  survival7d: SurvivalHorizonStat;
+  survival30d: SurvivalHorizonStat;
+  medianScore: number | null;
+  outcomeCounts: Record<OutcomeClass, number>;
+  totalReserveUsd: number;
+  totalVolume24hUsd: number;
+}
+
+export interface WeeklyInsightNote {
+  generatedAt: string;
+  asOfDate: string;
+  headline: string;
+  summaryParagraph: string;
+  bullets: string[];
+  dataCaveats: string[];
+  statsSnapshot: {
+    totalTokens: number;
+    activeLaunchpads: number;
+    solPriceUsd: number | null;
+    topSurvivalLaunchpad: string | null;
+    overallSurvival1dPct: number | null;
+    overallSurvival7dPct: number | null;
+    overallSurvival30dPct: number | null;
+    medianScoreOverall: number | null;
+  };
+}
+
+export interface SyncRunRecord {
+  id?: number;
+  startedAt: string;
+  finishedAt: string;
+  tier: ApiTier;
+  status: "success" | "partial" | "error";
+  tokensSynced: number;
+  ohlcvPoolsSynced: number;
+  tokenInfosSynced: number;
+  launchpadsCovered: LaunchpadSlug[];
+  solPriceUsd: number | null;
+  notes: string | null;
+}
+
+export interface TokenQueryFilter {
+  launchpadSlug?: LaunchpadSlug;
+  outcomeClass?: OutcomeClass;
+  cohortWeek?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface CacheEntryRecord {
+  cacheKey: string;
+  payloadJson: string;
+  fetchedAt: string;
+  expiresAt: string;
+}
+
+/**
+ * Swappable persistence boundary.
+ * Backed by local SQLite (`node:sqlite`) now; async signatures allow dropping in
+ * hosted Postgres without changing any caller in `scripts/` or `src/app/`.
+ */
+export interface StorageAdapter {
+  init(): Promise<void>;
+  close(): Promise<void>;
+  upsertTokenPools(records: TokenPoolRecord[]): Promise<void>;
+  insertSnapshots(snapshots: TokenSnapshotPoint[]): Promise<void>;
+  upsertOhlcvCandles(
+    poolAddress: string,
+    timeframe: "day" | "hour",
+    candles: OhlcvCandle[],
+  ): Promise<void>;
+  upsertScoredOutcomes(outcomes: ScoredTokenOutcome[]): Promise<void>;
+  recordSyncRun(run: SyncRunRecord): Promise<void>;
+  setMetadata(key: string, value: string): Promise<void>;
+  getMetadata(key: string): Promise<string | null>;
+  getTokenPool(tokenAddress: string): Promise<TokenPoolRecord | null>;
+  listTokenPools(filter?: {
+    launchpadSlug?: LaunchpadSlug;
+    limit?: number;
+    offset?: number;
+  }): Promise<TokenPoolRecord[]>;
+  getTokenWithOutcome(tokenAddress: string): Promise<TokenWithOutcome | null>;
+  listTokensWithOutcomes(filter?: TokenQueryFilter): Promise<TokenWithOutcome[]>;
+  getOhlcvCandles(
+    poolAddress: string,
+    timeframe: "day" | "hour",
+  ): Promise<OhlcvCandle[]>;
+  getSnapshots(tokenAddress: string): Promise<TokenSnapshotPoint[]>;
+  getLatestSyncRun(): Promise<SyncRunRecord | null>;
+  listRecentSyncRuns(limit?: number): Promise<SyncRunRecord[]>;
+  getCacheEntry(cacheKey: string): Promise<CacheEntryRecord | null>;
+  setCacheEntry(
+    cacheKey: string,
+    payloadJson: string,
+    fetchedAt: string,
+    expiresAt: string,
+  ): Promise<void>;
+}
