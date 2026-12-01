@@ -1,9 +1,11 @@
 import "server-only";
 
+import { detectApiTier } from "./coingecko";
 import {
   LAUNCHPAD_BY_SLUG,
   type CohortOgData,
   type DashboardPageData,
+  type LaunchpadLeaderboardRow,
   type LaunchpadOgData,
   type LaunchpadPageData,
   type LaunchpadSlug,
@@ -11,81 +13,139 @@ import {
   type TokenPageData,
   buildTierCapabilityReport,
 } from "./contracts";
+import {
+  SCORING_FORMULA_SPEC,
+  buildCohortSeries,
+  buildLaunchpadLeaderboard,
+  computeMedian,
+  computeSurvivalHorizonStat,
+  generateWeeklyInsightNote,
+  summarizeOverallOutcomeCounts,
+} from "./scoring";
+import { getSqliteStorage } from "./storage";
 
-/**
- * Server-side application data loader.
- *
- * Phase 2 Gate stub: returns strictly empty (zero-fabricated) state while
- * `@scoring`, `@data`, and `@web` build in parallel. Replaced at Phase 3
- * integration to read live SQLite snapshots and compute real outcomes.
- */
+async function getReadyStorage() {
+  const storage = getSqliteStorage();
+  await storage.init();
+  return storage;
+}
 
-const PLACEHOLDER_FORMULA: ScoringFormulaSpec = {
-  version: "1.0.0",
-  scale: { min: 0, max: 100 },
-  survivalDefinition: {
-    minReserveUsd: 1000,
-    minVolume24hUsd: 100,
-    minTx24h: 3,
-    summary:
-      "A token is considered alive at its current age if pool liquidity is >= $1,000 USD and 24h activity is >= $100 USD across >= 3 transactions.",
-  },
-  outcomeThresholds: {
-    thriving: "Score >= 70 with reserve >= $25,000 and 24h volume >= $10,000",
-    surviving: "Score >= 45 with reserve >= $5,000 and 24h volume >= $500",
-    zombie: "Not dead, but fails surviving liquidity, volume, or composite score thresholds",
-    dead: "Reserve < $1,000 OR (24h volume < $100 and 24h transactions <= 2) OR score < 15",
-  },
-  reweightingPolicy:
-    "When optional OHLCV or holder/security fields are absent on the current API tier, unavailable components are excluded and remaining weights are re-normalized proportionally to sum to 100%. No missing value is ever fabricated.",
-  components: [],
-};
+async function resolveSolPriceUsd(
+  storage: Awaited<ReturnType<typeof getReadyStorage>>,
+  syncSolPrice: number | null | undefined,
+): Promise<number | null> {
+  if (typeof syncSolPrice === "number" && Number.isFinite(syncSolPrice)) {
+    return syncSolPrice;
+  }
+  const meta = await storage.getMetadata("sol_price_usd");
+  if (!meta) return null;
+  const parsed = Number(meta);
+  return Number.isFinite(parsed) ? parsed : null;
+}
 
 export function getScoringFormulaSpec(): ScoringFormulaSpec {
-  return PLACEHOLDER_FORMULA;
+  return SCORING_FORMULA_SPEC;
 }
 
 export async function getDashboardData(): Promise<DashboardPageData> {
-  const tierReport = buildTierCapabilityReport("public");
-  return {
-    asOfIso: null,
-    solPriceUsd: null,
+  const storage = await getReadyStorage();
+  const [latestSync, tokens] = await Promise.all([
+    storage.getLatestSyncRun(),
+    storage.listTokensWithOutcomes(),
+  ]);
+
+  const tier = detectApiTier();
+  const tierReport = buildTierCapabilityReport(tier);
+  const solPriceUsd = await resolveSolPriceUsd(storage, latestSync?.solPriceUsd);
+  const asOfIso =
+    latestSync?.finishedAt ??
+    (tokens.length > 0 ? tokens[0].snapshotAt : null);
+
+  const outcomes = tokens.map((t) => t.outcome);
+  const overallOutcomeCounts = summarizeOverallOutcomeCounts(tokens);
+  const overallSurvival1d = computeSurvivalHorizonStat(outcomes, "1d");
+  const overallSurvival7d = computeSurvivalHorizonStat(outcomes, "7d");
+  const overallSurvival30d = computeSurvivalHorizonStat(outcomes, "30d");
+  const overallMedianScore = computeMedian(outcomes.map((o) => o.score));
+
+  const leaderboard = buildLaunchpadLeaderboard(tokens);
+  const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" });
+  const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" });
+
+  const weeklyNote = generateWeeklyInsightNote({
+    tokens,
+    leaderboard,
+    weeklyCohorts,
     tierReport,
-    latestSync: null,
+    solPriceUsd,
+    asOfIso: asOfIso ?? new Date().toISOString(),
+  });
+
+  const topThrivingTokens = tokens
+    .filter((t) => t.outcome.outcomeClass === "thriving")
+    .sort((a, b) => {
+      if (b.outcome.score !== a.outcome.score) {
+        return b.outcome.score - a.outcome.score;
+      }
+      return b.reserveUsd - a.reserveUsd;
+    })
+    .slice(0, 6);
+
+  const notableDeadTokens = tokens
+    .filter((t) => t.outcome.outcomeClass === "dead")
+    .sort((a, b) => {
+      const aPeak = a.outcome.peakValuationUsd ?? a.effectiveValuationUsd ?? 0;
+      const bPeak = b.outcome.peakValuationUsd ?? b.effectiveValuationUsd ?? 0;
+      if (bPeak !== aPeak) return bPeak - aPeak;
+      return b.volume24hUsd - a.volume24hUsd;
+    })
+    .slice(0, 6);
+
+  return {
+    asOfIso,
+    solPriceUsd,
+    tierReport,
+    latestSync,
+    totalTokens: tokens.length,
+    activeLaunchpadCount: leaderboard.length,
+    overallOutcomeCounts,
+    overallSurvival1d,
+    overallSurvival7d,
+    overallSurvival30d,
+    overallMedianScore,
+    leaderboard,
+    weeklyCohorts,
+    dailyCohorts,
+    formulaSpec: SCORING_FORMULA_SPEC,
+    weeklyNote,
+    topThrivingTokens,
+    notableDeadTokens,
+  };
+}
+
+function emptyLeaderboardRow(slug: LaunchpadSlug): LaunchpadLeaderboardRow {
+  const lp = LAUNCHPAD_BY_SLUG[slug];
+  return {
+    launchpadSlug: slug,
+    launchpadName: lp.name,
+    shortName: lp.shortName,
+    venueType: lp.venueType,
+    accentColor: lp.accentColor,
     totalTokens: 0,
-    activeLaunchpadCount: 0,
-    overallOutcomeCounts: { dead: 0, zombie: 0, surviving: 0, thriving: 0 },
-    overallSurvival1d: { eligibleCount: 0, survivedCount: 0, ratePct: null },
-    overallSurvival7d: { eligibleCount: 0, survivedCount: 0, ratePct: null },
-    overallSurvival30d: { eligibleCount: 0, survivedCount: 0, ratePct: null },
-    overallMedianScore: null,
-    leaderboard: [],
-    weeklyCohorts: [],
-    dailyCohorts: [],
-    formulaSpec: PLACEHOLDER_FORMULA,
-    weeklyNote: {
-      generatedAt: new Date(0).toISOString(),
-      asOfDate: "No snapshot synced",
-      headline: "No Solana launchpad snapshots synced yet",
-      summaryParagraph:
-        "Run `bun run sync` to ingest real Solana launchpad pool data from CoinGecko / GeckoTerminal into local SQLite.",
-      bullets: [],
-      dataCaveats: [
-        "Database is empty until `bun run sync` has been executed.",
-      ],
-      statsSnapshot: {
-        totalTokens: 0,
-        activeLaunchpads: 0,
-        solPriceUsd: null,
-        topSurvivalLaunchpad: null,
-        overallSurvival1dPct: null,
-        overallSurvival7dPct: null,
-        overallSurvival30dPct: null,
-        medianScoreOverall: null,
-      },
-    },
-    topThrivingTokens: [],
-    notableDeadTokens: [],
+    survival1d: { eligibleCount: 0, survivedCount: 0, ratePct: null },
+    survival7d: { eligibleCount: 0, survivedCount: 0, ratePct: null },
+    survival30d: { eligibleCount: 0, survivedCount: 0, ratePct: null },
+    medianScore: null,
+    medianOutcomeClass: null,
+    outcomeCounts: { dead: 0, zombie: 0, surviving: 0, thriving: 0 },
+    milestoneShare100kPct: null,
+    milestoneShare1mPct: null,
+    milestoneShare10mPct: null,
+    medianDaysToDeath: null,
+    medianReserveUsd: null,
+    medianVolume24hUsd: null,
+    graduationRatePct: null,
+    graduationSampleCount: 0,
   };
 }
 
@@ -94,45 +154,82 @@ export async function getLaunchpadPageData(
 ): Promise<LaunchpadPageData | null> {
   const launchpad = LAUNCHPAD_BY_SLUG[slug];
   if (!launchpad) return null;
-  const tierReport = buildTierCapabilityReport("public");
+
+  const storage = await getReadyStorage();
+  const [latestSync, tokens] = await Promise.all([
+    storage.getLatestSyncRun(),
+    storage.listTokensWithOutcomes({ launchpadSlug: slug }),
+  ]);
+
+  const tier = detectApiTier();
+  const tierReport = buildTierCapabilityReport(tier);
+  const asOfIso =
+    latestSync?.finishedAt ??
+    (tokens.length > 0 ? tokens[0].snapshotAt : null);
+
+  const board = buildLaunchpadLeaderboard(tokens);
+  const summary =
+    board.find((row) => row.launchpadSlug === slug) ??
+    emptyLeaderboardRow(slug);
+
+  const weeklyCohorts = buildCohortSeries(tokens, {
+    granularity: "week",
+    launchpadSlug: slug,
+  });
+  const dailyCohorts = buildCohortSeries(tokens, {
+    granularity: "day",
+    launchpadSlug: slug,
+  });
+
+  const sortedTokens = [...tokens].sort((a, b) => {
+    if (b.outcome.score !== a.outcome.score) {
+      return b.outcome.score - a.outcome.score;
+    }
+    return b.reserveUsd - a.reserveUsd;
+  });
+
   return {
     launchpad,
-    asOfIso: null,
+    asOfIso,
     tierReport,
-    summary: {
-      launchpadSlug: slug,
-      launchpadName: launchpad.name,
-      shortName: launchpad.shortName,
-      venueType: launchpad.venueType,
-      accentColor: launchpad.accentColor,
-      totalTokens: 0,
-      survival1d: { eligibleCount: 0, survivedCount: 0, ratePct: null },
-      survival7d: { eligibleCount: 0, survivedCount: 0, ratePct: null },
-      survival30d: { eligibleCount: 0, survivedCount: 0, ratePct: null },
-      medianScore: null,
-      medianOutcomeClass: null,
-      outcomeCounts: { dead: 0, zombie: 0, surviving: 0, thriving: 0 },
-      milestoneShare100kPct: null,
-      milestoneShare1mPct: null,
-      milestoneShare10mPct: null,
-      medianDaysToDeath: null,
-      medianReserveUsd: null,
-      medianVolume24hUsd: null,
-      graduationRatePct: null,
-      graduationSampleCount: 0,
-    },
-    weeklyCohorts: [],
-    dailyCohorts: [],
-    tokens: [],
-    formulaSpec: PLACEHOLDER_FORMULA,
+    summary,
+    weeklyCohorts,
+    dailyCohorts,
+    tokens: sortedTokens,
+    formulaSpec: SCORING_FORMULA_SPEC,
   };
 }
 
 export async function getTokenPageData(
-  _address: string,
+  address: string,
 ): Promise<TokenPageData | null> {
-  void _address;
-  return null;
+  const storage = await getReadyStorage();
+  const token = await storage.getTokenWithOutcome(address);
+  if (!token) return null;
+
+  const launchpad = LAUNCHPAD_BY_SLUG[token.launchpadSlug];
+  if (!launchpad) return null;
+
+  const [latestSync, dailyOhlcv, hourlyOhlcv, snapshots] = await Promise.all([
+    storage.getLatestSyncRun(),
+    storage.getOhlcvCandles(token.poolAddress, "day"),
+    storage.getOhlcvCandles(token.poolAddress, "hour"),
+    storage.getSnapshots(token.tokenAddress),
+  ]);
+
+  const tier = detectApiTier();
+  const tierReport = buildTierCapabilityReport(tier);
+
+  return {
+    token,
+    launchpad,
+    asOfIso: latestSync?.finishedAt ?? token.snapshotAt,
+    tierReport,
+    dailyOhlcv,
+    hourlyOhlcv,
+    snapshots,
+    formulaSpec: SCORING_FORMULA_SPEC,
+  };
 }
 
 export async function getLaunchpadOgData(
@@ -149,8 +246,51 @@ export async function getLaunchpadOgData(
 }
 
 export async function getCohortOgData(
-  _cohortKey: string,
+  cohortKey: string,
 ): Promise<CohortOgData | null> {
-  void _cohortKey;
-  return null;
+  const storage = await getReadyStorage();
+  const [latestSync, tokens] = await Promise.all([
+    storage.getLatestSyncRun(),
+    storage.listTokensWithOutcomes(),
+  ]);
+
+  if (tokens.length === 0) return null;
+
+  const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" });
+  const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" });
+
+  const cohort =
+    cohortKey === "latest"
+      ? (weeklyCohorts[weeklyCohorts.length - 1] ??
+        dailyCohorts[dailyCohorts.length - 1] ??
+        null)
+      : (weeklyCohorts.find((c) => c.cohortKey === cohortKey) ??
+        dailyCohorts.find((c) => c.cohortKey === cohortKey) ??
+        null);
+
+  if (!cohort) return null;
+
+  const cohortTokens = tokens.filter((t) =>
+    cohort.granularity === "week"
+      ? t.outcome.cohortWeek === cohort.cohortKey
+      : t.outcome.cohortDay === cohort.cohortKey,
+  );
+
+  const cohortLeaderboard = buildLaunchpadLeaderboard(cohortTokens);
+  const topLaunchpads = cohortLeaderboard.slice(0, 4).map((row) => ({
+    name: row.shortName,
+    tokenCount: row.totalTokens,
+    survival7dPct: row.survival7d.ratePct,
+    medianScore: row.medianScore,
+  }));
+
+  const asOfIso = latestSync?.finishedAt ?? tokens[0].snapshotAt;
+  const tier = detectApiTier();
+
+  return {
+    cohort,
+    asOfDate: asOfIso.slice(0, 10),
+    tier,
+    topLaunchpads,
+  };
 }

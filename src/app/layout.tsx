@@ -21,6 +21,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  ),
   title: "Launchpad Survival — Solana Token Cohort & Liquidity Mortality Index",
   description:
     "Cohort survival analysis tracking how many Solana launchpad tokens retain real liquidity at 7 and 30 days, powered by CoinGecko onchain market data.",

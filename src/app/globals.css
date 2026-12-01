@@ -30,6 +30,7 @@ body {
   background-color: #090b0f;
   color: #f1f5f9;
   font-family: var(--font-sans);
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
