@@ -663,6 +663,8 @@ export interface StorageAdapter {
  * Page-level server view-model DTOs shared between Coordinator wiring (`src/lib/app-data.ts`)
  * and `@web` App Router pages & OG share card routes.
  */
+import type { SimTokenPayload } from "./sim/contracts";
+
 export interface TokenDirectoryEntry {
   tokenAddress: string;
   symbol: string;
@@ -693,6 +695,7 @@ export interface DashboardPageData {
   topThrivingTokens: TokenWithOutcome[];
   notableDeadTokens: TokenWithOutcome[];
   tokenDirectory: TokenDirectoryEntry[];
+  simulationTokens: SimTokenPayload[];
 }
 
 export interface LaunchpadPageData {

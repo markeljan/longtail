@@ -45,6 +45,42 @@ async function resolveSolPriceUsd(
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+import type { SimTokenPayload } from "./sim/contracts";
+
+function toSimulationTokens(
+  tokens: readonly TokenWithOutcome[],
+): SimTokenPayload[] {
+  return tokens.map((t) => {
+    const lp = LAUNCHPAD_BY_SLUG[t.launchpadSlug];
+    return {
+      tokenAddress: t.tokenAddress,
+      poolAddress: t.poolAddress,
+      launchpadSlug: t.launchpadSlug,
+      launchpadName: lp?.shortName ?? t.launchpadSlug,
+      symbol: t.symbol,
+      name: t.name,
+      imageUrl: t.imageUrl,
+      outcomeClass: t.outcome.outcomeClass,
+      score: t.outcome.score,
+      reserveUsd: t.reserveUsd,
+      volume24hUsd: t.volume24hUsd,
+      effectiveValuationUsd: t.effectiveValuationUsd,
+      peakValuationUsd: t.outcome.peakValuationUsd,
+      athDrawdownPct: t.outcome.athDrawdownPct,
+      txTotal24h: t.txBuys24h + t.txSells24h,
+      ageDays: t.outcome.ageDays,
+      estimatedDaysToDeath: t.outcome.estimatedDaysToDeath,
+      cohortDay: t.outcome.cohortDay,
+      cohortWeek: t.outcome.cohortWeek,
+      holdersCount: t.securityAndHolders?.holdersCount ?? null,
+      hasTop40Holders:
+        Array.isArray(t.securityAndHolders?.topHoldersDetailed) &&
+        t.securityAndHolders.topHoldersDetailed.length > 0,
+      graduationCompleted: t.securityAndHolders?.graduationCompleted ?? null,
+    };
+  });
+}
+
 function toTokenDirectory(tokens: readonly TokenWithOutcome[]): TokenDirectoryEntry[] {
   return [...tokens]
     .sort((a, b) => {
@@ -142,6 +178,7 @@ export async function getDashboardData(): Promise<DashboardPageData> {
     topThrivingTokens,
     notableDeadTokens,
     tokenDirectory: toTokenDirectory(tokens),
+    simulationTokens: toSimulationTokens(tokens),
   };
 }
 
