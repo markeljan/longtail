@@ -4,19 +4,13 @@
  * is guarded so a missing or blocked audio stack stays silent.
  */
 
-export interface RifleCrackOptions {
-  source?: "player" | "defender";
-  /** Stereo position, -1 (left) to 1 (right). */
-  pan?: number;
-}
-
 export interface LastStandAudio {
-  /** Call from a pointer or key handler; creates or resumes the context. */
   unlock(): void;
   setEnabled(enabled: boolean): void;
-  rifleCrack(options?: RifleCrackOptions): void;
+  lookoutPop(): void;
   barricadeThud(intensity?: number): void;
-  reloadClick(stage?: "release" | "seat"): void;
+  copyChirp(): void;
+  extractionChime(): void;
   dispose(): void;
 }
 
@@ -73,7 +67,11 @@ export function createLastStandAudio(): LastStandAudio {
     noise = buffer;
   }
 
-  function live(): { ctx: AudioContext; out: GainNode; noise: AudioBuffer } | null {
+  function live(): {
+    ctx: AudioContext;
+    out: GainNode;
+    noise: AudioBuffer;
+  } | null {
     if (!enabled || broken || !context || !master || !noise) return null;
     if (context.state !== "running") return null;
     return { ctx: context, out: master, noise };
@@ -108,7 +106,8 @@ export function createLastStandAudio(): LastStandAudio {
     source.connect(filter);
     filter.connect(gain);
     gain.connect(out);
-    const offset = Math.random() * Math.max(0, buffer.duration - duration - 0.05);
+    const offset =
+      Math.random() * Math.max(0, buffer.duration - duration - 0.05);
     source.start(at, offset);
     source.stop(at + duration + 0.03);
   }
@@ -126,7 +125,10 @@ export function createLastStandAudio(): LastStandAudio {
     const osc = ctx.createOscillator();
     osc.type = type;
     osc.frequency.setValueAtTime(fromHz, at);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, toHz), at + duration);
+    osc.frequency.exponentialRampToValueAtTime(
+      Math.max(20, toHz),
+      at + duration,
+    );
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, at);
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), at + 0.003);
@@ -160,31 +162,22 @@ export function createLastStandAudio(): LastStandAudio {
       }
     },
 
-    rifleCrack(options) {
+    lookoutPop() {
       const rig = live();
       if (!rig) return;
       try {
         const { ctx, out, noise: buffer } = rig;
         const at = ctx.currentTime;
-        const defender = options?.source === "defender";
-        if (defender) {
-          if (at - lastDefenderCrack < DEFENDER_CRACK_GAP_S) return;
-          lastDefenderCrack = at;
-        }
-        const level = defender ? 0.3 : 1;
-        const bus = panned(ctx, out, options?.pan ?? (defender ? -0.55 : -0.25));
-
-        burst(ctx, buffer, bus, at, 0.12, 0.85 * level, (filter) => {
+        if (at - lastDefenderCrack < DEFENDER_CRACK_GAP_S) return;
+        lastDefenderCrack = at;
+        const bus = panned(ctx, out, -0.55);
+        burst(ctx, buffer, bus, at, 0.055, 0.24, (filter) => {
           filter.type = "bandpass";
           filter.Q.value = 0.9;
-          filter.frequency.setValueAtTime(defender ? 1700 : 2300, at);
-          filter.frequency.exponentialRampToValueAtTime(480, at + 0.09);
+          filter.frequency.setValueAtTime(1650, at);
+          filter.frequency.exponentialRampToValueAtTime(460, at + 0.05);
         });
-        burst(ctx, buffer, bus, at + 0.004, 0.2, 0.16 * level, (filter) => {
-          filter.type = "highpass";
-          filter.frequency.setValueAtTime(3200, at);
-        });
-        tone(ctx, bus, at, "sine", defender ? 150 : 180, 52, 0.085, 0.6 * level);
+        tone(ctx, bus, at, "sine", 145, 54, 0.07, 0.24);
       } catch {
         swallow();
       }
@@ -230,29 +223,34 @@ export function createLastStandAudio(): LastStandAudio {
       }
     },
 
-    reloadClick(stage = "release") {
+    copyChirp() {
       const rig = live();
       if (!rig) return;
-      try {
-        const { ctx, out, noise: buffer } = rig;
-        const at = ctx.currentTime;
-        const bus = panned(ctx, out, -0.25);
-        const tick = (when: number, hz: number, peak: number) => {
-          burst(ctx, buffer, bus, when, 0.018, peak, (filter) => {
-            filter.type = "highpass";
-            filter.frequency.setValueAtTime(2600, when);
-          });
-          tone(ctx, bus, when, "triangle", hz, hz * 0.58, 0.024, peak * 0.7);
-        };
-        if (stage === "release") {
-          tick(at, 1900, 0.3);
-        } else {
-          tick(at, 1250, 0.34);
-          tick(at + 0.06, 2100, 0.26);
-        }
-      } catch {
-        swallow();
-      }
+      const { ctx, out, noise: buffer } = rig;
+      const at = ctx.currentTime;
+      burst(ctx, buffer, out, at, 0.055, 0.11, (filter) => {
+        filter.type = "bandpass";
+        filter.frequency.value = 2300;
+      });
+      tone(ctx, out, at, "triangle", 860, 1330, 0.052, 0.055);
+    },
+
+    extractionChime() {
+      const rig = live();
+      if (!rig) return;
+      const { ctx, out } = rig;
+      [392, 494, 587].forEach((frequency, i) => {
+        tone(
+          ctx,
+          out,
+          ctx.currentTime + i * 0.065,
+          "sine",
+          frequency,
+          frequency,
+          0.46,
+          0.13,
+        );
+      });
     },
 
     dispose() {

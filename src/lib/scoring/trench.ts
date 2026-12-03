@@ -275,11 +275,11 @@ function detectRugSignal(t: TokenWithOutcome): {
   }
 
   if (
-    (sec?.holdersTop10Pct ?? 0) >= 60 ||
-    (sec?.devHoldingPct ?? 0) >= 15
+    (sec?.top10HolderPct ?? 0) >= 60 ||
+    (sec?.developerHoldingPct ?? 0) >= 15
   ) {
-    const top10 = sec?.holdersTop10Pct;
-    const dev = sec?.devHoldingPct;
+    const top10 = sec?.top10HolderPct;
+    const dev = sec?.developerHoldingPct;
     return {
       isRug: true,
       reason:
@@ -673,9 +673,18 @@ export function buildTrenchDaySummary(
 
   const biggestSwarm = swarms[0] ?? null;
 
-  const windowLabel = asOfIso
-    ? `24h UTC Snapshot · ${asOfIso.slice(0, 10)}`
-    : "24h UTC Trench Replay";
+  const recent24hCount = trenchTokens.filter((t) => t.inLatest24hWindow).length;
+  const totalNonOriginalClones = Math.max(
+    0,
+    totalClonedTokens - totalCloneSwarms,
+  );
+
+  const windowLabel =
+    totalTokens > 0 && recent24hCount < totalTokens
+      ? `UTC Launch Clock · ${totalTokens} synced (${recent24hCount} in last 24h)${asOfIso ? ` · ${asOfIso.slice(0, 10)}` : ""}`
+      : asOfIso
+        ? `Last 24h UTC · ${asOfIso.slice(0, 10)}`
+        : "Last 24h UTC Replay";
 
   if (totalTokens === 0) {
     return {
@@ -706,7 +715,7 @@ export function buildTrenchDaySummary(
   const headline = `${casualtyRatePct}% of ${scopeLabel} launches fell — only ${counts.survivor} of ${totalTokens} survived`;
 
   const briefBullets: string[] = [
-    `Tracked ${totalTokens.toLocaleString("en-US")} Solana launches: ${counts.rug} rugged, ${counts.copycat} copycat clones, ${counts.dead + counts.zombie} dead or stalled zombies, and just ${counts.survivor} survivors (${survivalRatePct}%).`,
+    `Tracked ${totalTokens.toLocaleString("en-US")} synced Solana launches (${recent24hCount} in the last 24h): ${counts.rug} rugged, ${counts.copycat} copycat clones, ${counts.dead + counts.zombie} dead or stalled zombies, and just ${counts.survivor} survivors (${survivalRatePct}%).`,
   ];
 
   if (biggestRug) {
@@ -717,7 +726,7 @@ export function buildTrenchDaySummary(
 
   if (biggestSwarm) {
     briefBullets.push(
-      `Clone watch: ${totalCloneSwarms} duplicated ticker swarms (${totalClonedTokens} tokens), led by $${biggestSwarm.displaySymbol} with ${biggestSwarm.count} launches across ${biggestSwarm.launchpadNames.join(", ")}.`,
+      `Clone watch: ${totalCloneSwarms} duplicate-ticker swarms (${totalNonOriginalClones} clones across ${totalClonedTokens} total launches), led by $${biggestSwarm.displaySymbol} with ${biggestSwarm.count} launches across ${biggestSwarm.launchpadNames.join(", ")}.`,
     );
   }
 
@@ -727,12 +736,17 @@ export function buildTrenchDaySummary(
     );
   }
 
+  const windowHeaderNote =
+    recent24hCount < totalTokens
+      ? `${totalTokens} synced launches, ${recent24hCount} in last 24h`
+      : "Last 24h UTC";
+
   const xRecapLines = [
-    `A Day in the Solana Trenches (${asOfIso ? asOfIso.slice(0, 10) : "Live"}):`,
+    `Solana Trenches (${asOfIso ? asOfIso.slice(0, 10) : "Live"} · ${windowHeaderNote}):`,
     ``,
     `• ${totalTokens} launches tracked across ${scopeLabel}`,
-    `• ${counts.rug} Rugs (${fmtUsdCompact(rugVolume24hUsd)} 24h vol burned)`,
-    `• ${totalCloneSwarms} Copycat swarms (${totalClonedTokens} cloned tickers${biggestSwarm ? `, led by $${biggestSwarm.displaySymbol} ×${biggestSwarm.count}` : ""})`,
+    `• ${counts.rug} Rugs (${fmtUsdCompact(rugVolume24hUsd)} 24h vol across rug-flagged pools)`,
+    `• ${totalCloneSwarms} Copycat swarms (${totalNonOriginalClones} clones across ${totalClonedTokens} total launches${biggestSwarm ? `, led by $${biggestSwarm.displaySymbol} ×${biggestSwarm.count}` : ""})`,
     `• ${counts.dead + counts.zombie} Dead & Zombie pools`,
     `• ${counts.survivor} Survivors (${survivalRatePct}% survival rate${topSurvivor ? ` — top: $${topSurvivor.symbol}` : ""})`,
     ``,

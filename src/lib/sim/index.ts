@@ -22,13 +22,19 @@ export {
 } from "./contracts";
 
 export {
+  FULL_FIDELITY_TOKEN_LIMIT,
+  MAX_VISUAL_UNITS,
   buildSectorSummaries,
   filterSectorTokens,
   formatClockMinute,
   getSectorLabel,
+  hashStringToUnit,
+  scheduleFieldTokens,
+  selectVisualSectorTokens,
 } from "./waves";
 
 export {
+  LOOKOUT_Y,
   createInitialReplayState,
   getReplayHudSnapshot,
   hasActiveSummaryEffects,

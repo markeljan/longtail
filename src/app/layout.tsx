@@ -69,7 +69,7 @@ export default function RootLayout({
     >
       <body className="min-h-screen bg-bg-canvas text-text-primary antialiased overflow-x-clip">
         {children}
-        <Analytics />
+        {process.env.VERCEL === "1" ? <Analytics /> : null}
       </body>
     </html>
   );

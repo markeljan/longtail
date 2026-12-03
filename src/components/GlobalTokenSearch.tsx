@@ -4,18 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { LAUNCHPAD_BY_SLUG, type TokenDirectoryEntry } from "@/lib/contracts";
-import { formatScore, shortAddress } from "./Formatters";
+import { VerdictBadge } from "./TrenchBucketsExplorer";
+import { shortAddress } from "./Formatters";
 
 interface GlobalTokenSearchProps {
   tokens: TokenDirectoryEntry[];
 }
-
-const OUTCOME_DOT: Record<TokenDirectoryEntry["outcomeClass"], string> = {
-  thriving: "bg-status-thriving",
-  surviving: "bg-status-surviving",
-  zombie: "bg-status-zombie",
-  dead: "bg-status-dead",
-};
 
 export function GlobalTokenSearch({ tokens }: GlobalTokenSearchProps) {
   const router = useRouter();
@@ -81,7 +75,7 @@ export function GlobalTokenSearch({ tokens }: GlobalTokenSearchProps) {
   }
 
   return (
-    <div ref={containerRef} className="relative w-full sm:w-64 lg:w-72">
+    <div ref={containerRef} className="relative w-full sm:w-52">
       <label htmlFor="global-token-search" className="sr-only">
         Search synced Solana tokens by symbol, name, or mint address
       </label>
@@ -125,7 +119,7 @@ export function GlobalTokenSearch({ tokens }: GlobalTokenSearchProps) {
               navigateToToken(matches[activeIndex].tokenAddress);
             }
           }}
-          placeholder={`Triage ${tokens.length} tokens ( / )`}
+          placeholder={`Search ${tokens.length} tokens ( / )`}
           className="w-full bg-transparent px-2 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none"
         />
         {query && (
@@ -149,8 +143,8 @@ export function GlobalTokenSearch({ tokens }: GlobalTokenSearchProps) {
           role="listbox"
           aria-label="Matching Solana tokens"
         >
-          <div className="flex items-center justify-between border-b border-border-hairline bg-bg-elevated px-3 py-1.5 font-numeric text-[10px] uppercase tracking-wider text-text-secondary">
-            <span>{query.trim() ? "Matching Specimens" : "Top Scored Specimens"}</span>
+          <div className="flex items-center justify-between border-b border-border-hairline bg-bg-elevated px-3 py-1.5 font-numeric text-xs uppercase tracking-wider text-text-secondary">
+            <span>{query.trim() ? "Matches" : "Top scored tokens"}</span>
             <span>{matches.length} shown</span>
           </div>
           {matches.length === 0 ? (
@@ -171,34 +165,25 @@ export function GlobalTokenSearch({ tokens }: GlobalTokenSearchProps) {
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => navigateToToken(item.tokenAddress)}
                       className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors ${
-                        isSelected ? "bg-bg-elevated" : "hover:bg-bg-elevated/60"
+                        isSelected
+                          ? "bg-bg-elevated"
+                          : "hover:bg-bg-elevated/60"
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span
-                            className={`h-2 w-2 shrink-0 ${OUTCOME_DOT[item.outcomeClass]}`}
-                            aria-hidden="true"
-                          />
                           <span className="truncate font-semibold text-xs text-text-primary">
                             {item.symbol}
                           </span>
-                          <span className="truncate text-[11px] text-text-secondary">
+                          <span className="truncate text-xs text-text-secondary">
                             {lp?.shortName ?? item.launchpadSlug}
                           </span>
                         </div>
-                        <div className="mt-0.5 truncate font-numeric text-[10px] text-text-muted">
+                        <div className="mt-0.5 truncate font-numeric text-xs text-text-muted">
                           {shortAddress(item.tokenAddress, 6, 5)}
                         </div>
                       </div>
-                      <div className="shrink-0 text-right">
-                        <div className="font-numeric text-xs font-semibold text-text-primary">
-                          {formatScore(item.score)}
-                        </div>
-                        <div className="font-display text-[10px] uppercase tracking-wider text-text-muted">
-                          {item.outcomeClass}
-                        </div>
-                      </div>
+                      <VerdictBadge verdict={item.verdict} />
                     </button>
                   </li>
                 );

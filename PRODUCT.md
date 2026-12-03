@@ -13,11 +13,11 @@ web
 
 ## Product Purpose
 
-Launchpad Survival turns Solana onchain launchpad pool data from CoinGecko and GeckoTerminal into a playable *The Last Stand*-inspired barricade survival simulation (default `/` view) paired with an instant **`SIMULATION` ↔ `ANALYST MODE`** switcher (`?mode=analyst`) for deep cohort mortality and token-outcome analytics. Every defender and advancing hostile in the simulation maps 1-to-1 to a real synced Solana launchpad token, while Analyst Mode measures 1-, 7-, and 30-day survival across all 13 active Solana launchpads, grades individual tokens beyond simple liquidity pulls, and produces ready-to-share 1200×630 Open Graph cards and an auto-written weekly insight note.
+Launchpad Survival ("A Day in the Trenches") turns Solana onchain launchpad pool data from CoinGecko and GeckoTerminal into a watch-first 24-hour UTC launch replay simulation (`Day Replay`) paired with a clean editorial **Trench Report** (`/?mode=report`). A lone Trench Lookout holds the barricade beside a glowing emerald Safe Gate as real synced Solana launches enter at their exact UTC launch minute classified into five unmistakable plain-English verdicts (`Survivor`, `Rugged`, `Copycat`, `Zombie`, `Dead`), complete with duplicate-ticker Clone Swarm detection, token autopsies, auto-written X recaps, and ready-to-share `1200×630` Open Graph PNG cards.
 
 ## Positioning
 
-Unlike token screeners that show only live winners or raw price feeds, Launchpad Survival tracks cohort-level survival and outcome classes (`thriving`, `surviving`, `zombie`, `dead`) across all 13 active Solana launchpads (including bonding-curve venues like `pump-fun` alongside graduated AMMs like `pumpswap`) using a transparent, live-rendered 0–100 formula that proportionally re-weights when optional fields are absent instead of inventing defaults.
+Unlike token screeners that show only live winners or raw price feeds, Launchpad Survival classifies every launch across 13 active Solana launchpads (bonding curves like `pump-fun` alongside graduated AMMs like `pumpswap`) into five transparent forensic verdicts (`Survivor`, `Rugged`, `Copycat`, `Zombie`, `Dead`) backed by a live 0–100 CoinGecko scoring formula, duplicate-ticker clone swarm detection, and a scrubbable 24-hour UTC replay.
 
 ## Operating Context
 

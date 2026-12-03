@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import {
   memo,
   useCallback,
@@ -8,441 +9,328 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ReactNode,
 } from "react";
-import { ArrowRight, ChartNoAxesColumn, Shield } from "lucide-react";
-import { BarricadeBar } from "@/components/BarricadeBar";
-import { CoinGeckoAttribution } from "@/components/CoinGeckoAttribution";
-import { formatCount, formatPct } from "@/components/Formatters";
-import type { ApiTier, LaunchpadLeaderboardRow } from "@/lib/contracts";
+import { ChartNoAxesColumn, Play } from "lucide-react";
+import { type ScoringFormulaSpec } from "@/lib/contracts";
 import {
-  createInitialSimState,
-  getSimHudSnapshot,
-  stepSimulation,
-  type SimState,
+  buildCopycatSwarms,
+  buildTrenchDaySummary,
+  type CopycatSwarm,
+  type LaunchpadTrenchRow,
+  type TrenchDaySummary,
+  type TrenchToken,
+} from "@/lib/scoring/trench";
+import {
+  createInitialReplayState,
+  filterSectorTokens,
+  getReplayHudSnapshot,
+  getSectorLabel,
+  hasActiveSummaryEffects,
+  seekReplayToMinute,
+  stepReplay,
   type SimInputCommand,
   type SimSectorId,
-  type SimTokenPayload,
   type SimSpeed,
 } from "@/lib/sim";
+import { LastStandCanvas } from "@/components/sim/LastStandCanvas";
+import { CoinGeckoAttribution } from "../CoinGeckoAttribution";
+import { TrenchReportView } from "../TrenchReportView";
+import { TrenchBucketsExplorer, TrenchStats } from "../TrenchBucketsExplorer";
 import { DawnDebriefPanel } from "./DawnDebriefPanel";
 import { GameHudOverlay } from "./GameHudOverlay";
-import { LastStandCanvas } from "./LastStandCanvas";
 import { TokenInspectDrawer } from "./TokenInspectDrawer";
 
-type Mode = "simulation" | "analyst";
 interface Props {
-  simulationTokens: SimTokenPayload[];
-  leaderboard: LaunchpadLeaderboardRow[];
-  solPriceUsd: number | null;
-  asOfIso: string | null;
-  tier: ApiTier;
-  initialMode: Mode;
-  initialSector?: SimSectorId;
-  analystView: ReactNode;
+  tokens: TrenchToken[];
+  rows: LaunchpadTrenchRow[];
+  summary: TrenchDaySummary;
+  swarms: CopycatSwarm[];
+  formula: ScoringFormulaSpec;
+  initialMode?: string;
+  initialSector?: string;
 }
-
-function overrun(row: LaunchpadLeaderboardRow) {
-  return (
-    (100 * (row.outcomeCounts.dead + row.outcomeCounts.zombie)) /
-    row.totalTokens
-  );
-}
-
-const analystAnchors = new Set([
-  "#leaderboard",
-  "#compare",
-  "#cohorts",
-  "#methodology",
-  "#weekly-note",
-  "#barricade-wave",
-]);
-const modeButton =
-  "flex min-h-11 min-w-0 items-center justify-center gap-2 px-3 font-display text-sm font-bold uppercase tracking-wide hover:text-accent-amber aria-pressed:bg-accent-amber aria-pressed:text-bg-canvas sm:px-5 sm:text-base";
 
 export function SimulationShell({
-  simulationTokens,
-  leaderboard,
+  tokens,
+  rows,
+  summary,
+  swarms,
+  formula,
   initialMode,
-  initialSector = "all",
-  analystView,
+  initialSector,
 }: Props) {
-  const [mode, setMode] = useState(initialMode);
-  const [sector, setSector] = useState(initialSector);
-  const [wave, setWave] = useState(1);
-  const [run, setRun] = useState(0);
-  const [sound, setSound] = useState(false);
-  const [speed, setSpeed] = useState<SimSpeed>(1);
-  const [auto, setAuto] = useState(true);
-  const active = useMemo(
-    () => leaderboard.filter((row) => row.totalTokens > 0),
-    [leaderboard],
-  );
-  const fallen = active.reduce(
-    (n, row) => n + row.outcomeCounts.zombie + row.outcomeCounts.dead,
-    0,
-  );
-
-  const switchMode = useCallback((next: Mode, hash = "") => {
+  const query = useSearchParams();
+  const mode = query ? query.get("mode") : initialMode;
+  const report = mode === "report" || mode === "analyst";
+  const scopeParam = query ? query.get("sector") : initialSector;
+  const sector =
+    rows.find((r) => r.launchpadSlug === scopeParam)?.launchpadSlug ?? "all";
+  function navigate(key: string, value: string | null) {
     const url = new URL(window.location.href);
-    url.searchParams.set("mode", next === "analyst" ? "analyst" : "sim");
-    url.hash = hash;
-    window.history.replaceState(null, "", url);
-    setMode(next);
-    if (hash)
-      document
-        .getElementById(hash.slice(1))
-        ?.scrollIntoView({ behavior: "instant" });
-  }, []);
-
-  useEffect(() => {
-    const restore = () => {
-      const url = new URL(location.href);
-      if (analystAnchors.has(url.hash)) switchMode("analyst", url.hash);
-      else
-        setMode(
-          url.searchParams.get("mode") === "analyst" ? "analyst" : "simulation",
-        );
-    };
-    const followAnchor = (event: MouseEvent) => {
-      if (
-        event.button ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.shiftKey ||
-        event.altKey
-      )
-        return;
-      const anchor =
-        event.target instanceof Element &&
-        event.target.closest<HTMLAnchorElement>("a[href]");
-      if (!anchor) return;
-      const url = new URL(anchor.href);
-      if (
-        url.origin !== location.origin ||
-        url.pathname !== "/" ||
-        !analystAnchors.has(url.hash)
-      )
-        return;
-      event.preventDefault();
-      switchMode("analyst", url.hash);
-    };
-    restore();
-    document.addEventListener("click", followAnchor, true);
-    window.addEventListener("hashchange", restore);
-    window.addEventListener("popstate", restore);
-    return () => {
-      document.removeEventListener("click", followAnchor, true);
-      window.removeEventListener("hashchange", restore);
-      window.removeEventListener("popstate", restore);
-    };
-  }, [switchMode]);
-
-  useEffect(() => {
-    if (mode === "analyst" && analystAnchors.has(location.hash)) {
-      document
-        .getElementById(location.hash.slice(1))
-        ?.scrollIntoView({ behavior: "instant" });
-    }
-  }, [mode]);
-
-  const selectSector = (id: SimSectorId) => {
-    setSector(id);
-    setWave(1);
-    setRun((n) => n + 1);
-    const url = new URL(location.href);
-    if (id === "all") url.searchParams.delete("sector");
-    else url.searchParams.set("sector", id);
-    window.history.replaceState(null, "", url);
-  };
-  const inspectAnalyst = () => {
-    switchMode("analyst");
-    document.getElementById("command-mode")?.scrollIntoView();
-    document.getElementById("analyst-mode")?.focus({ preventScroll: true });
-  };
-
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+    if (url.href !== window.location.href)
+      window.history.pushState(null, "", url);
+  }
+  const scopedTokens = useMemo(
+    () => (sector === "all" ? tokens : filterSectorTokens(tokens, sector)),
+    [sector, tokens],
+  );
+  const scopedSummary = useMemo(
+    () =>
+      sector === "all"
+        ? summary
+        : buildTrenchDaySummary(scopedTokens, {
+            scopeLabel: getSectorLabel(sector),
+            asOfIso: summary.asOfIso,
+          }),
+    [scopedTokens, sector, summary],
+  );
+  const scopedSwarms = useMemo(
+    () => (sector === "all" ? swarms : buildCopycatSwarms(scopedTokens)),
+    [scopedTokens, sector, swarms],
+  );
+  const ogPath =
+    sector === "all" ? "/api/og/cohort/latest" : `/api/og/launchpad/${sector}`;
+  const active = "bg-accent-amber text-bg-canvas";
+  const inactive = "text-text-secondary hover:bg-bg-surface";
   return (
     <>
-      <div
-        id="command-mode"
-        className="border-b border-border-strong bg-bg-elevated"
-      >
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-2 sm:px-6 lg:px-8">
-          <div
-            role="group"
-            aria-label="Command mode"
-            className="grid max-w-full grid-cols-[auto_auto] divide-x divide-border-strong border border-border-strong bg-bg-recessed"
-          >
-            <button
-              type="button"
-              className={modeButton}
-              aria-pressed={mode === "simulation"}
-              onClick={() => switchMode("simulation")}
-            >
-              <Shield size={16} /> Survival Simulation
-            </button>
-            <button
-              type="button"
-              id="analyst-mode"
-              className={modeButton}
-              aria-pressed={mode === "analyst"}
-              onClick={() => switchMode("analyst")}
-            >
-              <ChartNoAxesColumn size={16} /> Analyst Mode
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-1 font-numeric text-xs text-text-secondary">
-            <span>{formatCount(simulationTokens.length)} Solana tokens</span>
-            <span>
-              {formatPct(
-                simulationTokens.length
-                  ? (fallen / simulationTokens.length) * 100
-                  : null,
-              )}{" "}
-              overrun
-            </span>
-            <span>{active.length} active sectors</span>
-          </div>
-        </div>
-      </div>
-      {mode === "analyst" && analystView}
-      <div hidden={mode !== "simulation"}>
-        <main className="mx-auto max-w-[1400px] space-y-5 px-4 py-4 sm:px-6 lg:px-8">
-          <Battlefield
-            key={sector + "/" + wave + "/" + run}
-            tokens={simulationTokens}
-            sectors={active}
-            visible={mode === "simulation"}
-            sector={sector}
-            wave={wave}
-            sound={sound}
-            speed={speed}
-            auto={auto}
-            onSector={selectSector}
-            onSound={() => setSound(!sound)}
-            onSpeed={setSpeed}
-            onAuto={() => setAuto(!auto)}
-            onNext={() => setWave((n) => n + 1)}
-            onReplay={() => setRun((n) => n + 1)}
-            onAnalyst={inspectAnalyst}
-          />
-          <section aria-label="Sector barricades">
-            <h2 className="mb-2 font-display text-xl font-bold uppercase">
-              Sector Barricades
-            </h2>
-            <div className="grid grid-cols-2 gap-px border border-border-strong bg-border-strong sm:grid-cols-4 xl:grid-cols-8">
-              {active.map((row) => (
-                <button
-                  key={row.launchpadSlug}
-                  aria-pressed={row.launchpadSlug === sector}
-                  type="button"
-                  onClick={() => {
-                    selectSector(row.launchpadSlug);
-                    document.getElementById("command-mode")?.scrollIntoView();
-                  }}
-                  className="min-w-0 space-y-1.5 bg-bg-surface p-2.5 text-left hover:bg-bg-elevated aria-pressed:bg-accent-amber-soft"
-                >
-                  <span className="block truncate text-sm font-semibold">
-                    {row.shortName}
-                  </span>
-                  <span className="block font-numeric text-xs text-text-secondary">
-                    {formatPct(overrun(row))} overrun
-                  </span>
-                  <BarricadeBar size="sm" counts={row.outcomeCounts} />
-                </button>
-              ))}
-            </div>
-          </section>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-hairline pb-4">
+        <div className="flex border border-border-strong bg-bg-recessed font-display text-sm font-semibold uppercase tracking-wide [&_button]:flex [&_button]:items-center [&_button]:gap-2 [&_button]:px-4 [&_button]:py-2">
           <button
-            type="button"
-            onClick={inspectAnalyst}
-            className="flex w-full items-center justify-between gap-3 border border-border-strong bg-bg-elevated px-4 py-3 text-left font-display text-base font-semibold uppercase text-accent-amber hover:border-accent-amber"
+            aria-pressed={!report}
+            className={!report ? active : inactive}
+            onClick={() => navigate("mode", null)}
           >
-            Switch to Analyst Mode for Full Leaderboard, Sector Compare &amp;
-            Cohort Waves <ArrowRight size={18} className="shrink-0" />
+            <Play size={14} />
+            Day Replay
           </button>
-        </main>
+          <button
+            aria-pressed={report}
+            className={report ? active : inactive}
+            onClick={() => navigate("mode", "report")}
+          >
+            <ChartNoAxesColumn size={14} />
+            Trench Report
+          </button>
+        </div>
+        <label className="flex items-center gap-2 text-xs text-text-secondary">
+          Launchpad
+          <select
+            value={sector}
+            onChange={(e) =>
+              navigate(
+                "sector",
+                e.target.value === "all" ? null : e.target.value,
+              )
+            }
+            className="border border-border-strong bg-bg-surface px-3 py-2 text-text-primary"
+          >
+            <option value="all">All Trenches</option>
+            {rows.map((r) => (
+              <option key={r.launchpadSlug} value={r.launchpadSlug}>
+                {r.launchpadName}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-4xl font-bold uppercase leading-none tracking-tight sm:text-5xl">
+            {report ? "Trench Report" : "A Day in the Trenches"}
+          </h1>
+          <p className="mt-2 text-sm text-text-secondary">
+            {report
+              ? scopedSummary.windowLabel
+              : `${scopedSummary.windowLabel} — select any token to inspect its verdict.`}
+          </p>
+        </div>
+        <CoinGeckoAttribution variant="compact" />
+      </div>
+      <TrenchStats summary={scopedSummary} />
+      {report ? (
+        <TrenchReportView
+          summary={scopedSummary}
+          rows={
+            sector === "all"
+              ? rows
+              : rows.filter((r) => r.launchpadSlug === sector)
+          }
+          swarms={scopedSwarms}
+          formula={formula}
+          ogPath={ogPath}
+        />
+      ) : (
+        <>
+          {scopedTokens.length ? (
+            <Replay
+              key={`replay-${sector}`}
+              tokens={scopedTokens}
+              sector={sector}
+              asOfIso={summary.asOfIso}
+              ogPath={ogPath}
+              onReport={() => navigate("mode", "report")}
+            />
+          ) : (
+            <p className="bg-bg-surface p-5 text-text-secondary">
+              Awaiting synced Solana launches.
+            </p>
+          )}
+          <TrenchBucketsExplorer
+            key={sector}
+            tokens={scopedTokens}
+            swarms={scopedSwarms}
+          />
+        </>
+      )}
     </>
   );
 }
 
-function subscribeMotion(callback: () => void) {
-  const query = matchMedia("(prefers-reduced-motion: reduce)");
-  query.addEventListener("change", callback);
-  return () => query.removeEventListener("change", callback);
-}
-const reducedMotion = () =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
-const serverMotion = () => true;
 const MemoDrawer = memo(TokenInspectDrawer);
-
-interface BattlefieldProps {
-  tokens: SimTokenPayload[];
-  sectors: LaunchpadLeaderboardRow[];
-  sector: SimSectorId;
-  wave: number;
-  visible: boolean;
-  auto: boolean;
-  speed: SimSpeed;
-  sound: boolean;
-  onSector: (id: SimSectorId) => void;
-  onAuto: () => void;
-  onSpeed: (value: SimSpeed) => void;
-  onSound: () => void;
-  onNext: () => void;
-  onReplay: () => void;
-  onAnalyst: () => void;
+const motionQuery = "(prefers-reduced-motion: reduce)";
+function subscribeMotion(callback: () => void) {
+  const media = window.matchMedia(motionQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
 }
+const reducedMotion = () => window.matchMedia(motionQuery).matches;
+const serverMotion = () => true;
 
-function Battlefield({
+function Replay({
   tokens,
-  sectors,
   sector,
-  wave,
-  visible,
-  auto,
-  speed,
-  sound,
-  onSector,
-  onAuto,
-  onSpeed,
-  onSound,
-  onNext,
-  onReplay,
-  onAnalyst,
-}: BattlefieldProps) {
-  const [start] = useState(() => createInitialSimState(tokens, sector, wave));
-  const units = useMemo(
-    () => [
-      ...start.defenders
-        .map((unit) => unit.token)
-        .sort(
-          (a, b) =>
-            Number(b.outcomeClass === "thriving") -
-              Number(a.outcomeClass === "thriving") || b.score - a.score,
-        ),
-      ...start.hostiles.map((unit) => unit.token),
-    ],
-    [start],
+  asOfIso,
+  ogPath,
+  onReport,
+}: {
+  tokens: TrenchToken[];
+  sector: SimSectorId;
+  asOfIso: string | null;
+  ogPath: string;
+  onReport: () => void;
+}) {
+  const [state, setState] = useState(() =>
+    createInitialReplayState(tokens, sector, { asOfIso }),
   );
-  const [state, setState] = useState<SimState>(() => ({
-    ...start,
-    selectedTokenAddress: units[0]?.tokenAddress ?? start.selectedTokenAddress,
-  }));
   const reduce = useSyncExternalStore(
     subscribeMotion,
     reducedMotion,
     serverMotion,
   );
   const [manualPause, setManualPause] = useState<boolean | null>(null);
+  const [speed, setSpeed] = useState<SimSpeed>(1);
+  const [sound, setSound] = useState(false);
   const paused = manualPause ?? reduce;
   const pending = useRef<SimInputCommand>({});
-  const queueInput = useCallback(
+  const onSelect = useCallback(
+    (address: string) =>
+      setState((s) => ({ ...s, selectedTokenAddress: address })),
+    [],
+  );
+  const onInput = useCallback(
     (input: SimInputCommand) => {
-      if (!paused) pending.current = { ...pending.current, ...input };
+      if (paused) setState((s) => stepReplay({ ...s, paused: true }, 0, input));
+      else pending.current = { ...pending.current, ...input };
     },
     [paused],
   );
-  const selectToken = useCallback((address: string) => {
-    setState((prev) => ({ ...prev, selectedTokenAddress: address }));
-  }, []);
-
-  const dawnSettling =
-    state.phase === "dawn" &&
-    (state.playerMuzzleFlashMs > 0 ||
-      state.barricadeHitFlashMs > 0 ||
-      state.projectiles.length > 0 ||
-      state.particles.length > 0 ||
-      state.defenders.some((d) => d.muzzleFlashMs > 0) ||
-      state.hostiles.some(
-        (h) => h.hitFlashMs > 0 || (h.state === "neutralized" && h.fadeMs > 0),
-      ));
-
+  const running =
+    tokens.length > 0 &&
+    (state.phase === "summary" ? hasActiveSummaryEffects(state) : !paused);
   useEffect(() => {
-    pending.current = {};
-    if (!visible || paused || (state.phase === "dawn" && !dawnSettling)) return;
+    if (!running) return;
     let frame = 0;
     let previous: number | null = null;
-    const tick = (now: number) => {
+    function tick(now: number) {
       if (document.hidden) return;
       if (previous !== null) {
-        const elapsed = Math.min(now - previous, 100);
+        const dt = Math.min(100, now - previous);
         const input = pending.current;
         pending.current = {};
-        setState((prev) =>
-          stepSimulation(
-            { ...prev, paused: false, autoDefend: auto, speed },
-            elapsed,
-            input,
-          ),
-        );
+        setState((s) => stepReplay({ ...s, paused: false, speed }, dt, input));
       }
       previous = now;
       frame = requestAnimationFrame(tick);
-    };
-    const resume = () => {
+    }
+    function restart() {
       cancelAnimationFrame(frame);
       previous = null;
-      pending.current = {};
       if (!document.hidden) frame = requestAnimationFrame(tick);
-    };
-    resume();
-    document.addEventListener("visibilitychange", resume);
+    }
+    restart();
+    document.addEventListener("visibilitychange", restart);
     return () => {
       cancelAnimationFrame(frame);
-      document.removeEventListener("visibilitychange", resume);
       pending.current = {};
+      document.removeEventListener("visibilitychange", restart);
     };
-  }, [auto, speed, paused, visible, state.phase, dawnSettling]);
-
-  if (!visible) return null;
-  const hud = getSimHudSnapshot(state);
+  }, [running, speed]);
+  function seek(minute: number) {
+    pending.current = {};
+    setState((s) => seekReplayToMinute(s, minute));
+  }
+  function replay() {
+    pending.current = {};
+    setState(createInitialReplayState(tokens, sector, { asOfIso }));
+    setManualPause(false);
+  }
+  const minute = Math.floor(state.clockMinute);
+  const ordered = useMemo(
+    () => [...tokens].sort((a, b) => b.minuteOfDayUtc - a.minuteOfDayUtc),
+    [tokens],
+  );
+  const feed = useMemo(
+    () => ordered.filter((t) => t.minuteOfDayUtc <= minute).slice(0, 20),
+    [ordered, minute],
+  );
   const selected =
-    state.sectorTokens.find(
-      (t) => t.tokenAddress === state.selectedTokenAddress,
-    ) ??
-    units[0] ??
+    tokens.find((t) => t.tokenAddress === state.selectedTokenAddress) ??
+    feed[0] ??
     null;
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <GameHudOverlay
-        hud={hud}
-        totalTokens={tokens.length}
-        sectors={sectors}
+        hud={getReplayHudSnapshot(state)}
+        buckets={state.daySummary.hourlyBuckets}
         paused={paused}
         speed={speed}
-        autoDefend={auto}
-        soundEnabled={sound}
-        onSector={onSector}
-        onPlayPause={() => setManualPause(!paused)}
-        onSpeed={onSpeed}
-        onAutoDefend={onAuto}
-        onSound={onSound}
-        onReload={() => queueInput({ reload: true })}
+        sound={sound}
+        onSeek={seek}
+        onPlay={() => setManualPause(!paused)}
+        onSpeed={() => setSpeed((s) => (s === 4 ? 1 : s === 2 ? 4 : 2))}
+        onSound={() => setSound((s) => !s)}
+        onReplay={replay}
       />
-      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 border border-border-strong bg-bg-recessed">
-          <LastStandCanvas
-            simState={{ ...state, paused, speed, autoDefend: auto }}
-            soundEnabled={sound}
-            reducedMotion={reduce}
-            onInput={queueInput}
-            onSelectToken={selectToken}
-          />
-          {state.phase === "dawn" && state.dawnDebrief && (
-            <DawnDebriefPanel
-              debrief={state.dawnDebrief}
-              hasNext={state.waveNumber < state.totalWavesInSector}
-              onNext={onNext}
-              onReplay={onReplay}
-              onReplaySector={() => onSector(sector)}
-              onAnalyst={onAnalyst}
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid min-w-0 bg-bg-recessed">
+          <div
+            className="col-start-1 row-start-1"
+            inert={state.phase === "summary"}
+          >
+            <LastStandCanvas
+              state={{ ...state, paused, speed }}
+              soundEnabled={sound}
+              reducedMotion={reduce}
+              onInput={onInput}
+              onSelectToken={onSelect}
+              onSoundToggle={() => setSound((s) => !s)}
             />
+          </div>
+          {state.phase === "summary" && (
+            <div className="z-10 col-start-1 row-start-1 self-center">
+              <DawnDebriefPanel
+                summary={state.daySummary}
+                ogPath={ogPath}
+                onReplay={replay}
+                onReport={onReport}
+              />
+            </div>
           )}
-          <CoinGeckoAttribution variant="inline" />
         </div>
-        <MemoDrawer token={selected} units={units} onSelect={selectToken} />
+        <MemoDrawer token={selected} feed={feed} onSelect={onSelect} />
       </div>
     </div>
   );
