@@ -23,7 +23,7 @@ import {
   type TokenSnapshotPoint,
 } from "@/lib/contracts";
 import { scoreTokenWithBridge } from "@/lib/scorer-bridge";
-import { createSqliteStorage } from "@/lib/storage";
+import { createStorage } from "@/lib/storage";
 
 export interface SyncCliOptions {
   limitLaunchpads?: number;
@@ -370,7 +370,9 @@ function printSummaryTable(summary: SyncRunSummary, durationMs: number): void {
 export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> {
   const startMs = Date.now();
   const startedAt = new Date(startMs).toISOString();
-  const storage = createSqliteStorage(options.dbPath);
+  const { adapter: storage, label: storageLabel } = createStorage({
+    dbPath: options.dbPath,
+  });
   await storage.init();
 
   try {
@@ -418,7 +420,7 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
         launchpadsCovered: covered,
         solPriceUsd: latest?.solPriceUsd ?? null,
         outcomeCounts: buildOutcomeCounts(outcomes),
-        dbPath: storage.dbPath,
+        dbPath: storageLabel,
       };
       printSummaryTable(summary, Date.now() - startMs);
       return summary;
@@ -642,12 +644,19 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
     await storage.insertSnapshots(snapshots);
 
     const outcomes: ScoredTokenOutcome[] = [];
-    for (const token of tokens) {
-      let dayCandles = dailyOhlcvByPool.get(token.poolAddress);
-      if (!dayCandles) {
-        dayCandles = await storage.getOhlcvCandles(token.poolAddress, "day");
-      }
-      outcomes.push(scoreTokenWithBridge(token, dayCandles, startedAt));
+    const batchSize = 20;
+    for (let i = 0; i < tokens.length; i += batchSize) {
+      const slice = tokens.slice(i, i + batchSize);
+      const batchOutcomes = await Promise.all(
+        slice.map(async (token) => {
+          let dayCandles = dailyOhlcvByPool.get(token.poolAddress);
+          if (!dayCandles) {
+            dayCandles = await storage.getOhlcvCandles(token.poolAddress, "day");
+          }
+          return scoreTokenWithBridge(token, dayCandles, startedAt);
+        }),
+      );
+      outcomes.push(...batchOutcomes);
     }
     await storage.upsertScoredOutcomes(outcomes);
 
@@ -695,7 +704,7 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
       launchpadsCovered,
       solPriceUsd,
       outcomeCounts: buildOutcomeCounts(outcomes),
-      dbPath: storage.dbPath,
+      dbPath: storageLabel,
     };
     printSummaryTable(summary, Date.now() - startMs);
     return summary;

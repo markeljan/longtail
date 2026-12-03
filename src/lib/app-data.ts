@@ -24,10 +24,10 @@ import {
   generateWeeklyInsightNote,
   summarizeOverallOutcomeCounts,
 } from "./scoring";
-import { getSqliteStorage } from "./storage";
+import { getStorage } from "./storage";
 
 async function getReadyStorage() {
-  const storage = getSqliteStorage();
+  const storage = getStorage();
   await storage.init();
   return storage;
 }

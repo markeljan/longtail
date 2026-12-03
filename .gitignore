@@ -18,3 +18,4 @@ tsconfig.tsbuildinfo
 .impeccable/questions/
 .impeccable/mocks/
 .impeccable/review/
+.gemini/
