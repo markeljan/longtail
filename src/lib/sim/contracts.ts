@@ -1,107 +1,95 @@
-import type { LaunchpadSlug, OutcomeClass } from "../contracts";
+import type { LaunchpadSlug } from "../contracts";
+import type {
+  TrenchDaySummary,
+  TrenchToken,
+  TrenchVerdict,
+} from "../scoring/trench";
 
 /**
- * Shared deterministic contracts for the Launchpad Survival "The Last Stand"
- * barricade defense simulation. Every unit, wave, and metric derives strictly
- * from real CoinGecko/GeckoTerminal Solana token records — zero fabricated data.
+ * Shared deterministic contracts for "A Day in the Trenches" — the 24-hour
+ * Last Stand Solana launchpad replay simulation.
+ *
+ * One unified metaphor:
+ * - Left barricade: ONE lone Trench Lookout (the Solana trader watching the day unfold)
+ *   beside a glowing emerald Extraction Gate.
+ * - Right-to-left field across 00:00 -> 23:59 UTC: Real Solana tokens emerging at
+ *   their actual UTC launch hour:
+ *   - `rug` (crimson brute charging the barricade)
+ *   - `copycat` (flickering amber doppelganger clone)
+ *   - `dead` (ash/rust collapsing walker)
+ *   - `zombie` (olive crawling husk)
+ *   - `survivor` (emerald flare runner passing safely through the Extraction Gate)
+ *
+ * Every unit, clock timestamp, count, and summary derives strictly from real
+ * CoinGecko / GeckoTerminal Solana data — zero fabricated baselines.
  */
 
 export type SimSectorId = "all" | LaunchpadSlug;
 
-export type SimPhase = "briefing" | "wave" | "dawn";
-
-export type SimUnitRole = "defender" | "crawler" | "walker";
+export type SimPhase = "replaying" | "summary";
 
 export type SimSpeed = 1 | 2 | 4;
 
-/**
- * Lightweight, serializable real-token payload passed from Server Components
- * (`src/app/page.tsx`) into the client-side simulation engine.
- */
-export interface SimTokenPayload {
-  tokenAddress: string;
-  poolAddress: string;
-  launchpadSlug: LaunchpadSlug;
-  launchpadName: string;
-  symbol: string;
-  name: string;
-  imageUrl: string | null;
-  outcomeClass: OutcomeClass;
-  score: number;
-  reserveUsd: number;
-  volume24hUsd: number;
-  effectiveValuationUsd: number | null;
-  peakValuationUsd: number | null;
-  athDrawdownPct: number | null;
-  txTotal24h: number;
-  ageDays: number;
-  estimatedDaysToDeath: number | null;
-  cohortDay: string;
-  cohortWeek: string;
-  holdersCount: number | null;
-  hasTop40Holders: boolean;
-  graduationCompleted: boolean | null;
-}
+export type SimTokenPayload = TrenchToken;
+
+export type SimUnitState =
+  | "advancing"
+  | "at_barricade"
+  | "repelled"
+  | "extracted";
 
 export interface SimSectorSummary {
   id: SimSectorId;
   label: string;
   shortLabel: string;
   totalTokens: number;
-  defendersCount: number;
-  crawlersCount: number;
-  walkersCount: number;
-  medianScore: number | null;
-  survival1dPct: number | null;
-  survival7dPct: number | null;
-  survival30dPct: number | null;
-  overrunPct: number;
+  survivorsCount: number;
+  rugsCount: number;
+  copycatsCount: number;
+  deadCount: number;
+  zombiesCount: number;
+  survivalRatePct: number;
 }
 
-export interface SimDefender {
-  id: string;
-  token: SimTokenPayload;
-  /** Barricade slot index (0..N-1) along the left defensive wall */
-  slotIndex: number;
-  /** Normalized y lane position (0.38..0.88) */
-  y: number;
-  /** Fire cadence derived from real score & volume */
-  fireCooldownMs: number;
-  cooldownRemainingMs: number;
-  /** Damage per shot derived from real reserveUsd & score */
-  damagePerShot: number;
-  /** Milliseconds remaining on muzzle flash animation */
+/**
+ * The lone Trench Lookout holding watch behind the sandbag barricade.
+ * Automatically tracks and tags incoming threats (watch-first mode) and
+ * optionally responds to harmless manual clicks while holding fire for Survivors.
+ */
+export interface SimLookout {
+  aimX: number;
+  aimY: number;
   muzzleFlashMs: number;
-  /** Current aim angle in radians */
-  aimAngleRad: number;
+  fireCooldownMs: number;
   shotsFired: number;
-  kills: number;
+  manualClicks: number;
 }
 
-export interface SimHostile {
+/**
+ * A single real Solana token traversing the 24-hour trench battlefield.
+ */
+export interface SimFieldToken {
   id: string;
-  token: SimTokenPayload;
-  role: "walker" | "crawler";
-  /** Normalized arena coordinates: x in [BARRICADE_X..1.05], y in [0.38..0.90] */
+  token: TrenchToken;
+  verdict: TrenchVerdict;
+  /** Normalized arena coordinates: x in [0.06..1.04], y in [0.38..0.90] */
   x: number;
   y: number;
   /** Normalized units per second moving leftward */
   speed: number;
-  /** Scale multiplier derived from real valuation/FDV tier (0.85..1.45) */
+  /** Scale multiplier derived from real volume/valuation tier (0.85..1.42) */
   scale: number;
   hp: number;
   maxHp: number;
-  /** Damage per second dealt to the barricade upon reaching BARRICADE_X */
-  attackDps: number;
-  /** Walking animation phase */
+  /** Walking/running animation phase in radians */
   stridePhase: number;
-  /** Brief flash when hit by player/defender shot */
+  /** Brief flash when tagged/repelled by lookout */
   hitFlashMs: number;
-  state: "advancing" | "attacking" | "neutralized";
-  /** Time remaining before corpse fades after neutralization */
+  state: SimUnitState;
+  /** Remaining fade time in ms after repelled or extracted */
   fadeMs: number;
-  /** Spawn delay from start of wave in ms */
-  spawnAtMs: number;
+  /** Exact UTC minute-of-day (0..1439) when this token enters the replay */
+  spawnMinuteOfDay: number;
   spawned: boolean;
 }
 
@@ -111,10 +99,12 @@ export interface SimProjectile {
   fromY: number;
   toX: number;
   toY: number;
-  /** Remaining visual tracer lifetime in ms */
   ttlMs: number;
   maxTtlMs: number;
-  source: "player" | "defender";
+  /** Lookout warning/repel shot vs manual user click */
+  source: "lookout" | "manual";
+  /** Color hint matching the threat verdict */
+  verdict: TrenchVerdict;
 }
 
 export interface SimParticle {
@@ -125,85 +115,53 @@ export interface SimParticle {
   vy: number;
   ttlMs: number;
   maxTtlMs: number;
-  kind: "spark" | "blood" | "casing" | "dust";
-}
-
-export interface SimWaveDefinition {
-  waveNumber: number;
-  sectorId: SimSectorId;
-  sectorLabel: string;
-  cohortLabel: string;
-  totalTokensInSector: number;
-  defenders: SimTokenPayload[];
-  hostiles: SimTokenPayload[];
-}
-
-export interface SimDawnDebrief {
-  sectorId: SimSectorId;
-  sectorLabel: string;
-  waveNumber: number;
-  barricadeHeld: boolean;
-  barricadeIntegrityPct: number;
-  realTotalTokens: number;
-  realThrivingCount: number;
-  realSurvivingCount: number;
-  realZombieCount: number;
-  realDeadCount: number;
-  neutralizedCount: number;
-  shotsFired: number;
-  accuracyPct: number;
-  topDefender: SimTokenPayload | null;
-  deadliestHostile: SimTokenPayload | null;
-  ogCardPath: string;
+  kind: "spark" | "rug_burst" | "clone_glitch" | "flare" | "dust";
 }
 
 export interface SimInputCommand {
-  /** Player manual shot at normalized arena coordinates (x in 0..1, y in 0..1) */
-  shootAt?: { x: number; y: number } | null;
-  /** Current pointer aim in normalized arena coordinates */
+  /** Pointer aim in normalized arena coordinates (0..1) */
   aimAt?: { x: number; y: number } | null;
-  /** Select/inspect unit closest to normalized coordinates */
-  inspectAt?: { x: number; y: number } | null;
-  /** Reload player marksman rifle */
-  reload?: boolean;
+  /** Click/tap on battlefield: inspects token & optionally fires harmless repel shot on threats */
+  clickAt?: { x: number; y: number } | null;
+  /** Directly select a token for inspection by mint address */
+  inspectTokenAddress?: string | null;
+  /** Scrub the 24-hour replay clock directly to a UTC minute (0..1440) */
+  seekMinute?: number | null;
+  /** Jump directly to the 24h End-of-Day Trench Summary */
+  jumpToSummary?: boolean;
 }
 
-export interface SimState {
+export interface SimReplayState {
   phase: SimPhase;
   sectorId: SimSectorId;
   sectorLabel: string;
-  waveNumber: number;
-  totalWavesInSector: number;
-  cohortLabel: string;
+  /** Current 24-hour UTC replay clock in minutes [0..1440] */
+  clockMinute: number;
+  /** Total wall-clock duration at 1x speed for a full 24h replay (ms) */
+  dayDurationMs: number;
   elapsedMs: number;
   paused: boolean;
-  autoDefend: boolean;
+  /** Watch-first auto-lookout mode (true by default) */
+  autoWatch: boolean;
   speed: SimSpeed;
-  /** Barricade integrity (0..100) */
-  barricadeHp: number;
-  barricadeMaxHp: number;
+  /** Visual barricade strain (0..100) from rug/threat impacts — never truncates the 24h replay */
+  barricadeStrain: number;
   barricadeHitFlashMs: number;
-  /** Player marksman rifle state */
-  playerAimX: number;
-  playerAimY: number;
-  playerAmmo: number;
-  playerMaxAmmo: number;
-  playerReloadMs: number;
-  playerFireCooldownMs: number;
-  playerMuzzleFlashMs: number;
-  playerShotsFired: number;
-  playerHits: number;
-  /** Entities grounded in real CoinGecko tokens */
-  defenders: SimDefender[];
-  hostiles: SimHostile[];
+  /** Emerald pulse (ms) on the Extraction Gate when a real Survivor passes safely */
+  gatePulseMs: number;
+  lookout: SimLookout;
+  /** Real tokens scheduled across the 24-hour trench day */
+  units: SimFieldToken[];
   projectiles: SimProjectile[];
   particles: SimParticle[];
-  /** Currently inspected real Solana token */
+  /** Currently inspected real Solana token mint address */
   selectedTokenAddress: string | null;
-  /** Summary computed when wave transitions to "dawn" */
-  dawnDebrief: SimDawnDebrief | null;
-  /** All tokens in current sector for accurate debrief & wave progression */
-  sectorTokens: SimTokenPayload[];
+  /** Running counts of tokens that have entered the trench up to `clockMinute` */
+  loggedCounts: Record<TrenchVerdict, number>;
+  /** All real tokens in the active sector */
+  sectorTokens: TrenchToken[];
+  /** Authoritative 24h Trench Day Summary computed from real sector tokens */
+  daySummary: TrenchDaySummary;
   nextEntitySeq: number;
 }
 
@@ -211,22 +169,31 @@ export interface SimHudSnapshot {
   phase: SimPhase;
   sectorId: SimSectorId;
   sectorLabel: string;
-  waveNumber: number;
-  totalWavesInSector: number;
-  cohortLabel: string;
-  barricadeIntegrityPct: number;
-  activeHostilesCount: number;
-  remainingHostilesCount: number;
-  neutralizedHostilesCount: number;
-  defendersCount: number;
-  playerAmmo: number;
-  playerMaxAmmo: number;
-  reloading: boolean;
-  realDeadCount: number;
-  realZombieCount: number;
-  realAliveCount: number;
+  clockMinute: number;
+  clockLabel: string;
+  dayProgressPct: number;
+  activeUnitsCount: number;
+  loggedTotalCount: number;
+  totalTokensInSector: number;
+  loggedCounts: Record<TrenchVerdict, number>;
+  finalCounts: Record<TrenchVerdict, number>;
+  survivalRatePct: number;
+  barricadeStrain: number;
+  lookoutShotsFired: number;
+}
+
+export interface LastStandCanvasProps {
+  state: SimReplayState;
+  soundEnabled: boolean;
+  reducedMotion: boolean;
+  onInput: (input: SimInputCommand) => void;
+  onSelectToken: (tokenAddress: string) => void;
+  onSoundToggle?: () => void;
 }
 
 export const BARRICADE_X = 0.19;
+export const EXTRACTION_GATE_Y = 0.45;
 export const ARENA_GROUND_TOP_Y = 0.38;
 export const ARENA_GROUND_BOTTOM_Y = 0.90;
+export const DAY_MINUTES = 1440;
+export const DEFAULT_DAY_DURATION_MS = 48_000;

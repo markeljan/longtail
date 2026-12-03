@@ -664,6 +664,13 @@ export interface StorageAdapter {
  * and `@web` App Router pages & OG share card routes.
  */
 import type { SimTokenPayload } from "./sim/contracts";
+import type {
+  CopycatSwarm,
+  LaunchpadTrenchRow,
+  TrenchDaySummary,
+  TrenchToken,
+  TrenchVerdict,
+} from "./scoring/trench";
 
 export interface TokenDirectoryEntry {
   tokenAddress: string;
@@ -671,6 +678,7 @@ export interface TokenDirectoryEntry {
   name: string;
   launchpadSlug: LaunchpadSlug;
   outcomeClass: OutcomeClass;
+  verdict: TrenchVerdict;
   score: number;
   reserveUsd: number;
 }
@@ -696,6 +704,10 @@ export interface DashboardPageData {
   notableDeadTokens: TokenWithOutcome[];
   tokenDirectory: TokenDirectoryEntry[];
   simulationTokens: SimTokenPayload[];
+  trenchTokens: TrenchToken[];
+  trenchSummary: TrenchDaySummary;
+  copycatSwarms: CopycatSwarm[];
+  launchpadTrenchRows: LaunchpadTrenchRow[];
 }
 
 export interface LaunchpadPageData {
@@ -707,12 +719,17 @@ export interface LaunchpadPageData {
   weeklyCohorts: CohortPoint[];
   dailyCohorts: CohortPoint[];
   tokens: TokenWithOutcome[];
+  trenchTokens: TrenchToken[];
+  trenchSummary: TrenchDaySummary;
+  copycatSwarms: CopycatSwarm[];
   formulaSpec: ScoringFormulaSpec;
   tokenDirectory: TokenDirectoryEntry[];
 }
 
 export interface TokenPageData {
   token: TokenWithOutcome;
+  trenchToken: TrenchToken;
+  cloneSiblings: TrenchToken[];
   launchpad: LaunchpadDefinition;
   asOfIso: string | null;
   solPriceUsd: number | null;
@@ -727,12 +744,14 @@ export interface TokenPageData {
 export interface LaunchpadOgData {
   launchpad: LaunchpadDefinition;
   summary: LaunchpadLeaderboardRow;
+  trenchSummary: TrenchDaySummary;
   asOfDate: string;
   tier: ApiTier;
 }
 
 export interface CohortOgData {
   cohort: CohortPoint;
+  trenchSummary: TrenchDaySummary;
   asOfDate: string;
   tier: ApiTier;
   topLaunchpads: Array<{
@@ -740,6 +759,9 @@ export interface CohortOgData {
     tokenCount: number;
     survival7dPct: number | null;
     medianScore: number | null;
+    survivorsCount: number;
+    rugsCount: number;
+    survivalRatePct: number;
   }>;
 }
 

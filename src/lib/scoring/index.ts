@@ -17,3 +17,18 @@ export {
   generateWeeklyInsightNote,
   type WeeklyInsightNoteInput,
 } from "./weekly-note";
+export {
+  VERDICT_META,
+  normalizeTickerSymbol,
+  classifyTrenchTokens,
+  buildCopycatSwarms,
+  buildLaunchpadTrenchRows,
+  buildTrenchDaySummary,
+  type TrenchVerdict,
+  type CopycatClusterInfo,
+  type TrenchToken,
+  type CopycatSwarm,
+  type TrenchHourlyBucket,
+  type LaunchpadTrenchRow,
+  type TrenchDaySummary,
+} from "./trench";

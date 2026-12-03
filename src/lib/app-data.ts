@@ -12,17 +12,21 @@ import {
   type ScoringFormulaSpec,
   type TokenDirectoryEntry,
   type TokenPageData,
-  type TokenWithOutcome,
   buildTierCapabilityReport,
 } from "./contracts";
 import {
   SCORING_FORMULA_SPEC,
   buildCohortSeries,
+  buildCopycatSwarms,
   buildLaunchpadLeaderboard,
+  buildLaunchpadTrenchRows,
+  buildTrenchDaySummary,
+  classifyTrenchTokens,
   computeMedian,
   computeSurvivalHorizonStat,
   generateWeeklyInsightNote,
   summarizeOverallOutcomeCounts,
+  type TrenchToken,
 } from "./scoring";
 import { getStorage } from "./storage";
 
@@ -45,48 +49,12 @@ async function resolveSolPriceUsd(
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-import type { SimTokenPayload } from "./sim/contracts";
-
-function toSimulationTokens(
-  tokens: readonly TokenWithOutcome[],
-): SimTokenPayload[] {
-  return tokens.map((t) => {
-    const lp = LAUNCHPAD_BY_SLUG[t.launchpadSlug];
-    return {
-      tokenAddress: t.tokenAddress,
-      poolAddress: t.poolAddress,
-      launchpadSlug: t.launchpadSlug,
-      launchpadName: lp?.shortName ?? t.launchpadSlug,
-      symbol: t.symbol,
-      name: t.name,
-      imageUrl: t.imageUrl,
-      outcomeClass: t.outcome.outcomeClass,
-      score: t.outcome.score,
-      reserveUsd: t.reserveUsd,
-      volume24hUsd: t.volume24hUsd,
-      effectiveValuationUsd: t.effectiveValuationUsd,
-      peakValuationUsd: t.outcome.peakValuationUsd,
-      athDrawdownPct: t.outcome.athDrawdownPct,
-      txTotal24h: t.txBuys24h + t.txSells24h,
-      ageDays: t.outcome.ageDays,
-      estimatedDaysToDeath: t.outcome.estimatedDaysToDeath,
-      cohortDay: t.outcome.cohortDay,
-      cohortWeek: t.outcome.cohortWeek,
-      holdersCount: t.securityAndHolders?.holdersCount ?? null,
-      hasTop40Holders:
-        Array.isArray(t.securityAndHolders?.topHoldersDetailed) &&
-        t.securityAndHolders.topHoldersDetailed.length > 0,
-      graduationCompleted: t.securityAndHolders?.graduationCompleted ?? null,
-    };
-  });
-}
-
-function toTokenDirectory(tokens: readonly TokenWithOutcome[]): TokenDirectoryEntry[] {
-  return [...tokens]
+function toTokenDirectory(
+  trenchTokens: readonly TrenchToken[],
+): TokenDirectoryEntry[] {
+  return [...trenchTokens]
     .sort((a, b) => {
-      if (b.outcome.score !== a.outcome.score) {
-        return b.outcome.score - a.outcome.score;
-      }
+      if (b.score !== a.score) return b.score - a.score;
       return b.reserveUsd - a.reserveUsd;
     })
     .map((t) => ({
@@ -94,8 +62,9 @@ function toTokenDirectory(tokens: readonly TokenWithOutcome[]): TokenDirectoryEn
       symbol: t.symbol,
       name: t.name,
       launchpadSlug: t.launchpadSlug,
-      outcomeClass: t.outcome.outcomeClass,
-      score: t.outcome.score,
+      outcomeClass: t.outcomeClass,
+      verdict: t.verdict,
+      score: t.score,
       reserveUsd: t.reserveUsd,
     }));
 }
@@ -138,6 +107,14 @@ export async function getDashboardData(): Promise<DashboardPageData> {
     asOfIso: asOfIso ?? new Date().toISOString(),
   });
 
+  const trenchTokens = classifyTrenchTokens(tokens, asOfIso);
+  const copycatSwarms = buildCopycatSwarms(trenchTokens);
+  const launchpadTrenchRows = buildLaunchpadTrenchRows(trenchTokens);
+  const trenchSummary = buildTrenchDaySummary(trenchTokens, {
+    scopeLabel: "All Solana Trenches",
+    asOfIso,
+  });
+
   const topThrivingTokens = tokens
     .filter((t) => t.outcome.outcomeClass === "thriving")
     .sort((a, b) => {
@@ -177,8 +154,12 @@ export async function getDashboardData(): Promise<DashboardPageData> {
     weeklyNote,
     topThrivingTokens,
     notableDeadTokens,
-    tokenDirectory: toTokenDirectory(tokens),
-    simulationTokens: toSimulationTokens(tokens),
+    tokenDirectory: toTokenDirectory(trenchTokens),
+    simulationTokens: trenchTokens,
+    trenchTokens,
+    trenchSummary,
+    copycatSwarms,
+    launchpadTrenchRows,
   };
 }
 
@@ -242,6 +223,18 @@ export async function getLaunchpadPageData(
     launchpadSlug: slug,
   });
 
+  // Classify across allTokens first so cross-launchpad clones (e.g. $PQC, $QI)
+  // preserve their true global clone swarm context!
+  const allTrenchTokens = classifyTrenchTokens(allTokens, asOfIso);
+  const sectorTrenchTokens = allTrenchTokens.filter(
+    (t) => t.launchpadSlug === slug,
+  );
+  const copycatSwarms = buildCopycatSwarms(sectorTrenchTokens);
+  const trenchSummary = buildTrenchDaySummary(sectorTrenchTokens, {
+    scopeLabel: launchpad.name,
+    asOfIso,
+  });
+
   const sortedTokens = [...tokens].sort((a, b) => {
     if (b.outcome.score !== a.outcome.score) {
       return b.outcome.score - a.outcome.score;
@@ -258,8 +251,11 @@ export async function getLaunchpadPageData(
     weeklyCohorts,
     dailyCohorts,
     tokens: sortedTokens,
+    trenchTokens: sectorTrenchTokens,
+    trenchSummary,
+    copycatSwarms,
     formulaSpec: SCORING_FORMULA_SPEC,
-    tokenDirectory: toTokenDirectory(allTokens),
+    tokenDirectory: toTokenDirectory(allTrenchTokens),
   };
 }
 
@@ -285,18 +281,35 @@ export async function getTokenPageData(
   const tier = detectApiTier();
   const tierReport = buildTierCapabilityReport(tier);
   const solPriceUsd = await resolveSolPriceUsd(storage, latestSync?.solPriceUsd);
+  const asOfIso = latestSync?.finishedAt ?? token.snapshotAt;
+
+  const allTrenchTokens = classifyTrenchTokens(allTokens, asOfIso);
+  const trenchToken =
+    allTrenchTokens.find((t) => t.tokenAddress === token.tokenAddress) ??
+    classifyTrenchTokens([token], asOfIso)[0];
+
+  const cloneSiblings = trenchToken.copyCluster
+    ? allTrenchTokens.filter(
+        (t) =>
+          t.tokenAddress !== trenchToken.tokenAddress &&
+          t.copyCluster?.normalizedSymbol ===
+            trenchToken.copyCluster?.normalizedSymbol,
+      )
+    : [];
 
   return {
     token,
+    trenchToken,
+    cloneSiblings,
     launchpad,
-    asOfIso: latestSync?.finishedAt ?? token.snapshotAt,
+    asOfIso,
     solPriceUsd,
     tierReport,
     dailyOhlcv,
     hourlyOhlcv,
     snapshots,
     formulaSpec: SCORING_FORMULA_SPEC,
-    tokenDirectory: toTokenDirectory(allTokens),
+    tokenDirectory: toTokenDirectory(allTrenchTokens),
   };
 }
 
@@ -308,6 +321,7 @@ export async function getLaunchpadOgData(
   return {
     launchpad: page.launchpad,
     summary: page.summary,
+    trenchSummary: page.trenchSummary,
     asOfDate: page.asOfIso?.slice(0, 10) ?? "No snapshot",
     tier: page.tierReport.tier,
   };
@@ -324,6 +338,7 @@ export async function getCohortOgData(
 
   if (tokens.length === 0) return null;
 
+  const asOfIso = latestSync?.finishedAt ?? tokens[0].snapshotAt;
   const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" });
   const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" });
 
@@ -338,6 +353,14 @@ export async function getCohortOgData(
 
   if (!cohort) return null;
 
+  const allTrenchTokens = classifyTrenchTokens(tokens, asOfIso);
+  const trenchSummary = buildTrenchDaySummary(allTrenchTokens, {
+    scopeLabel: "All Solana Trenches",
+    asOfIso,
+  });
+  const trenchRows = buildLaunchpadTrenchRows(allTrenchTokens);
+  const trenchBySlug = new Map(trenchRows.map((r) => [r.launchpadSlug, r]));
+
   const cohortTokens = tokens.filter((t) =>
     cohort.granularity === "week"
       ? t.outcome.cohortWeek === cohort.cohortKey
@@ -345,18 +368,24 @@ export async function getCohortOgData(
   );
 
   const cohortLeaderboard = buildLaunchpadLeaderboard(cohortTokens);
-  const topLaunchpads = cohortLeaderboard.slice(0, 4).map((row) => ({
-    name: row.shortName,
-    tokenCount: row.totalTokens,
-    survival7dPct: row.survival7d.ratePct,
-    medianScore: row.medianScore,
-  }));
+  const topLaunchpads = cohortLeaderboard.slice(0, 4).map((row) => {
+    const tr = trenchBySlug.get(row.launchpadSlug);
+    return {
+      name: row.shortName,
+      tokenCount: tr?.totalTokens ?? row.totalTokens,
+      survival7dPct: row.survival7d.ratePct,
+      medianScore: row.medianScore,
+      survivorsCount: tr?.survivorsCount ?? 0,
+      rugsCount: tr?.rugsCount ?? 0,
+      survivalRatePct: tr?.survivalRatePct ?? 0,
+    };
+  });
 
-  const asOfIso = latestSync?.finishedAt ?? tokens[0].snapshotAt;
   const tier = detectApiTier();
 
   return {
     cohort,
+    trenchSummary,
     asOfDate: asOfIso.slice(0, 10),
     tier,
     topLaunchpads,

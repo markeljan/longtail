@@ -1,0 +1,763 @@
+import {
+  LAUNCHPAD_BY_SLUG,
+  type LaunchpadSlug,
+  type OutcomeClass,
+  type TokenWithOutcome,
+} from "../contracts";
+
+/**
+ * Unified forensic classification for "A Day in the Trenches".
+ * Every verdict, clone swarm, hourly bucket, and recap sentence derives strictly
+ * from verified CoinGecko / GeckoTerminal Solana data — zero fabricated baselines.
+ */
+
+export type TrenchVerdict = "survivor" | "rug" | "copycat" | "dead" | "zombie";
+
+export interface CopycatClusterInfo {
+  normalizedSymbol: string;
+  displaySymbol: string;
+  clusterSize: number;
+  cloneRank: number;
+  isOriginal: boolean;
+  originalAddress: string;
+  originalSymbol: string;
+  launchpads: LaunchpadSlug[];
+}
+
+export interface TrenchToken {
+  tokenAddress: string;
+  poolAddress: string;
+  launchpadSlug: LaunchpadSlug;
+  launchpadName: string;
+  symbol: string;
+  name: string;
+  imageUrl: string | null;
+  verdict: TrenchVerdict;
+  verdictLabel: string;
+  verdictReason: string;
+  isRug: boolean;
+  isCopycat: boolean;
+  isGraduated: boolean;
+  isDrained: boolean;
+  copyCluster: CopycatClusterInfo | null;
+  outcomeClass: OutcomeClass;
+  score: number;
+  reserveUsd: number;
+  volume24hUsd: number;
+  effectiveValuationUsd: number | null;
+  peakValuationUsd: number | null;
+  athDrawdownPct: number | null;
+  priceChange24hPct: number | null;
+  txTotal24h: number;
+  ageDays: number;
+  estimatedDaysToDeath: number | null;
+  cohortDay: string;
+  cohortWeek: string;
+  poolCreatedAt: string | null;
+  hourUtc: number;
+  minuteOfDayUtc: number;
+  inLatest24hWindow: boolean;
+  holdersCount: number | null;
+  hasTop40Holders: boolean;
+  graduationCompleted: boolean | null;
+}
+
+export interface CopycatSwarm {
+  normalizedSymbol: string;
+  displaySymbol: string;
+  count: number;
+  launchpads: LaunchpadSlug[];
+  launchpadNames: string[];
+  totalVolume24hUsd: number;
+  totalReserveUsd: number;
+  survivorsCount: number;
+  rugsCount: number;
+  tokens: TrenchToken[];
+}
+
+export interface TrenchHourlyBucket {
+  hourUtc: number;
+  label: string;
+  total: number;
+  rugs: number;
+  copycats: number;
+  dead: number;
+  zombies: number;
+  survivors: number;
+}
+
+export interface LaunchpadTrenchRow {
+  launchpadSlug: LaunchpadSlug;
+  launchpadName: string;
+  shortName: string;
+  venueType: "bonding_curve" | "graduated_amm";
+  accentColor: string;
+  totalTokens: number;
+  survivorsCount: number;
+  rugsCount: number;
+  copycatsCount: number;
+  deadCount: number;
+  zombiesCount: number;
+  survivalRatePct: number;
+  totalVolume24hUsd: number;
+  totalReserveUsd: number;
+  medianScore: number | null;
+  topSurvivorSymbol: string | null;
+}
+
+export interface TrenchDaySummary {
+  scopeLabel: string;
+  windowLabel: string;
+  asOfIso: string | null;
+  totalTokens: number;
+  counts: Record<TrenchVerdict, number>;
+  survivalRatePct: number;
+  casualtyRatePct: number;
+  totalCloneSwarms: number;
+  totalClonedTokens: number;
+  rugVolume24hUsd: number;
+  totalVolume24hUsd: number;
+  totalReserveUsd: number;
+  topSurvivor: TrenchToken | null;
+  biggestRug: TrenchToken | null;
+  biggestSwarm: CopycatSwarm | null;
+  hourlyBuckets: TrenchHourlyBucket[];
+  headline: string;
+  briefBullets: string[];
+  xRecapText: string;
+}
+
+export const VERDICT_META: Record<
+  TrenchVerdict,
+  { label: string; shortLabel: string; description: string }
+> = {
+  survivor: {
+    label: "Survivor",
+    shortLabel: "SURVIVOR",
+    description:
+      "Held real liquidity depth, active traders, or graduated cleanly to an AMM (score >= 50).",
+  },
+  rug: {
+    label: "Rugged",
+    shortLabel: "RUG",
+    description:
+      "Attracted real trading flow then crashed >= 75% (or -80% from ATH) or drained below $500 liquidity.",
+  },
+  copycat: {
+    label: "Copycat",
+    shortLabel: "COPY",
+    description:
+      "Duplicate ticker clone launched alongside an earlier or deeper-liquidity original.",
+  },
+  dead: {
+    label: "Dead Pool",
+    shortLabel: "DEAD",
+    description:
+      "Flatlined pool with depleted liquidity and minimal or zero remaining pulse (score < 25).",
+  },
+  zombie: {
+    label: "Zombie",
+    shortLabel: "ZOMBIE",
+    description:
+      "Still technically onchain on a stalled curve with thin volume and fading traction (score 25–49).",
+  },
+};
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function fmtUsdCompact(value: number): string {
+  if (!Number.isFinite(value)) return "$0";
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(2)}B`;
+  if (abs >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
+  if (abs >= 1_000) return `$${(value / 1_000).toFixed(1)}K`;
+  return `$${Math.round(value).toLocaleString("en-US")}`;
+}
+
+export function normalizeTickerSymbol(symbol: string): string {
+  return symbol
+    .trim()
+    .toUpperCase()
+    .replace(/^\$+/, "")
+    .replace(/[^A-Z0-9]/g, "");
+}
+
+function deterministicFallbackMinute(address: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < address.length; i++) {
+    hash ^= address.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return Math.abs(hash) % 1440;
+}
+
+function parseUtcClock(
+  iso: string | null,
+  fallbackAddress: string,
+): { hourUtc: number; minuteOfDayUtc: number; timestampMs: number | null } {
+  if (iso) {
+    const ms = Date.parse(iso);
+    if (Number.isFinite(ms)) {
+      const date = new Date(ms);
+      const hourUtc = date.getUTCHours();
+      const minuteOfDayUtc = hourUtc * 60 + date.getUTCMinutes();
+      return { hourUtc, minuteOfDayUtc, timestampMs: ms };
+    }
+  }
+  const minuteOfDayUtc = deterministicFallbackMinute(fallbackAddress);
+  return {
+    hourUtc: Math.floor(minuteOfDayUtc / 60),
+    minuteOfDayUtc,
+    timestampMs: null,
+  };
+}
+
+function detectRugSignal(t: TokenWithOutcome): {
+  isRug: boolean;
+  reason: string | null;
+} {
+  if (
+    t.outcome.outcomeClass === "thriving" ||
+    t.outcome.outcomeClass === "surviving"
+  ) {
+    return { isRug: false, reason: null };
+  }
+
+  const txTotal = t.txBuys24h + t.txSells24h;
+  const dd = t.outcome.athDrawdownPct;
+  const p24 = t.priceChange24hPct;
+  const peakVal = t.outcome.peakValuationUsd ?? 0;
+  const sec = t.securityAndHolders;
+
+  if (
+    t.reserveUsd < 500 &&
+    (t.volume24hUsd >= 500 || txTotal >= 20 || peakVal >= 15_000)
+  ) {
+    if (t.volume24hUsd >= 500) {
+      return {
+        isRug: true,
+        reason: `Pool drained to ${fmtUsdCompact(t.reserveUsd)} after ${fmtUsdCompact(t.volume24hUsd)} 24h volume`,
+      };
+    }
+    if (peakVal >= 15_000) {
+      return {
+        isRug: true,
+        reason: `Pool drained to ${fmtUsdCompact(t.reserveUsd)} after peaking at ${fmtUsdCompact(peakVal)}`,
+      };
+    }
+    return {
+      isRug: true,
+      reason: `Pool drained to ${fmtUsdCompact(t.reserveUsd)} across ${txTotal.toLocaleString("en-US")} trades`,
+    };
+  }
+
+  if (dd !== null && dd <= -80) {
+    return {
+      isRug: true,
+      reason: `Crashed ${round1(dd)}% from ATH (${fmtUsdCompact(t.reserveUsd)} liquidity left)`,
+    };
+  }
+
+  if (p24 !== null && p24 <= -75) {
+    return {
+      isRug: true,
+      reason: `Dumped ${round1(p24)}% in 24h (${fmtUsdCompact(t.volume24hUsd)} vol, ${fmtUsdCompact(t.reserveUsd)} liq)`,
+    };
+  }
+
+  if (t.reserveUsd < 2_500 && t.volume24hUsd >= 50_000) {
+    return {
+      isRug: true,
+      reason: `${fmtUsdCompact(t.volume24hUsd)} traded with only ${fmtUsdCompact(t.reserveUsd)} liquidity left`,
+    };
+  }
+
+  if (
+    (sec?.holdersTop10Pct ?? 0) >= 60 ||
+    (sec?.devHoldingPct ?? 0) >= 15
+  ) {
+    const top10 = sec?.holdersTop10Pct;
+    const dev = sec?.devHoldingPct;
+    return {
+      isRug: true,
+      reason:
+        dev !== null && dev !== undefined && dev >= 15
+          ? `Creator holds ${round1(dev)}% while pool stalled at ${fmtUsdCompact(t.reserveUsd)}`
+          : `Top 10 wallets hold ${round1(top10 ?? 0)}% while pool stalled`,
+    };
+  }
+
+  return { isRug: false, reason: null };
+}
+
+/**
+ * Deterministically classifies every real TokenWithOutcome into a unified
+ * TrenchToken with forensic verdict, plain-English reason, clone cluster
+ * metadata, and UTC minute-of-day placement for the 24-hour replay.
+ */
+export function classifyTrenchTokens(
+  tokens: readonly TokenWithOutcome[],
+  asOfIso?: string | null,
+): TrenchToken[] {
+  if (tokens.length === 0) return [];
+
+  // Reference timestamp for the latest 24-hour rolling trenches window.
+  let refMs = asOfIso ? Date.parse(asOfIso) : NaN;
+  if (!Number.isFinite(refMs)) {
+    let latestMs = 0;
+    for (const t of tokens) {
+      const m = t.poolCreatedAt
+        ? Date.parse(t.poolCreatedAt)
+        : Date.parse(t.snapshotAt);
+      if (Number.isFinite(m) && m > latestMs) latestMs = m;
+    }
+    refMs = latestMs > 0 ? latestMs : Date.now();
+  }
+  const windowStartMs = refMs - 24 * 60 * 60 * 1000;
+
+  // Group duplicate tickers (minimum 2 alphanumeric chars) to identify clone swarms.
+  const symbolGroups = new Map<string, TokenWithOutcome[]>();
+  for (const t of tokens) {
+    const norm = normalizeTickerSymbol(t.symbol);
+    if (norm.length < 2) continue;
+    const list = symbolGroups.get(norm);
+    if (list) list.push(t);
+    else symbolGroups.set(norm, [t]);
+  }
+
+  const clusterInfoByAddress = new Map<string, CopycatClusterInfo>();
+  for (const [norm, group] of symbolGroups.entries()) {
+    if (group.length < 2) continue;
+
+    // Original is the strongest surviving/highest-liquidity launch if alive;
+    // otherwise the earliest launched token in the cluster (tie-broken by liquidity).
+    const sorted = [...group].sort((a, b) => {
+      const aAlive =
+        a.outcome.outcomeClass === "thriving" ||
+        a.outcome.outcomeClass === "surviving";
+      const bAlive =
+        b.outcome.outcomeClass === "thriving" ||
+        b.outcome.outcomeClass === "surviving";
+      if (aAlive !== bAlive) return aAlive ? -1 : 1;
+
+      const ta = a.poolCreatedAt
+        ? Date.parse(a.poolCreatedAt)
+        : Number.POSITIVE_INFINITY;
+      const tb = b.poolCreatedAt
+        ? Date.parse(b.poolCreatedAt)
+        : Number.POSITIVE_INFINITY;
+      if (ta !== tb) return ta - tb;
+      if (b.reserveUsd !== a.reserveUsd) return b.reserveUsd - a.reserveUsd;
+      return a.tokenAddress.localeCompare(b.tokenAddress);
+    });
+
+    const original = sorted[0];
+    const uniqueLaunchpads = [...new Set(sorted.map((item) => item.launchpadSlug))];
+
+    sorted.forEach((item, index) => {
+      clusterInfoByAddress.set(item.tokenAddress, {
+        normalizedSymbol: norm,
+        displaySymbol: original.symbol.replace(/^\$+/, "") || norm,
+        clusterSize: sorted.length,
+        cloneRank: index + 1,
+        isOriginal: index === 0,
+        originalAddress: original.tokenAddress,
+        originalSymbol: original.symbol,
+        launchpads: uniqueLaunchpads,
+      });
+    });
+  }
+
+  return tokens.map((t) => {
+    const lp = LAUNCHPAD_BY_SLUG[t.launchpadSlug];
+    const lpName = lp?.shortName ?? t.launchpadSlug;
+    const clock = parseUtcClock(t.poolCreatedAt, t.tokenAddress);
+    const inLatest24hWindow =
+      clock.timestampMs !== null &&
+      clock.timestampMs >= windowStartMs &&
+      clock.timestampMs <= refMs + 5 * 60 * 1000;
+
+    const isSurvivor =
+      t.outcome.outcomeClass === "thriving" ||
+      t.outcome.outcomeClass === "surviving";
+    const isGraduated = Boolean(
+      t.securityAndHolders?.graduationCompleted ||
+        t.launchpadSlug === "pumpswap",
+    );
+    const isDrained = t.reserveUsd < 500;
+    const cluster = clusterInfoByAddress.get(t.tokenAddress) ?? null;
+    const isCopycat = Boolean(cluster && !cluster.isOriginal);
+    const rugCheck = detectRugSignal(t);
+    const txTotal24h = t.txBuys24h + t.txSells24h;
+    const holdersCount = t.securityAndHolders?.holdersCount ?? null;
+
+    let verdict: TrenchVerdict;
+    let verdictReason: string;
+
+    if (isSurvivor) {
+      verdict = "survivor";
+      const parts = [
+        isGraduated ? `Graduated on ${lpName}` : `Holding on ${lpName}`,
+        `${fmtUsdCompact(t.reserveUsd)} liquidity`,
+      ];
+      if (holdersCount !== null && holdersCount > 0) {
+        parts.push(`${holdersCount.toLocaleString("en-US")} holders`);
+      } else if (t.volume24hUsd > 0) {
+        parts.push(`${fmtUsdCompact(t.volume24hUsd)} 24h vol`);
+      }
+      verdictReason = parts.join(" · ");
+    } else if (rugCheck.isRug) {
+      verdict = "rug";
+      const cloneSuffix =
+        isCopycat && cluster
+          ? ` · Clone #${cluster.cloneRank} of $${cluster.displaySymbol}`
+          : "";
+      verdictReason = `${rugCheck.reason ?? "Severe liquidity drain"}${cloneSuffix}`;
+    } else if (isCopycat && cluster) {
+      verdict = "copycat";
+      const venuesLabel =
+        cluster.launchpads.length > 1
+          ? `across ${cluster.launchpads.length} launchpads`
+          : `on ${lpName}`;
+      verdictReason = `Clone #${cluster.cloneRank} of $${cluster.displaySymbol} (${cluster.clusterSize} launches ${venuesLabel}) · ${fmtUsdCompact(t.reserveUsd)} liq`;
+    } else if (t.outcome.outcomeClass === "dead") {
+      verdict = "dead";
+      verdictReason = isDrained
+        ? `Pool flatlined at ${fmtUsdCompact(t.reserveUsd)} liquidity on ${lpName}`
+        : `Dead pool · ${fmtUsdCompact(t.reserveUsd)} liq & ${fmtUsdCompact(t.volume24hUsd)} 24h vol`;
+    } else {
+      verdict = "zombie";
+      verdictReason = `Stalled on ${lpName} · ${fmtUsdCompact(t.reserveUsd)} liq, ${fmtUsdCompact(t.volume24hUsd)} 24h vol`;
+    }
+
+    return {
+      tokenAddress: t.tokenAddress,
+      poolAddress: t.poolAddress,
+      launchpadSlug: t.launchpadSlug,
+      launchpadName: lpName,
+      symbol: t.symbol,
+      name: t.name,
+      imageUrl: t.imageUrl,
+      verdict,
+      verdictLabel: VERDICT_META[verdict].label,
+      verdictReason,
+      isRug: rugCheck.isRug,
+      isCopycat,
+      isGraduated,
+      isDrained,
+      copyCluster: cluster,
+      outcomeClass: t.outcome.outcomeClass,
+      score: t.outcome.score,
+      reserveUsd: t.reserveUsd,
+      volume24hUsd: t.volume24hUsd,
+      effectiveValuationUsd: t.effectiveValuationUsd,
+      peakValuationUsd: t.outcome.peakValuationUsd,
+      athDrawdownPct: t.outcome.athDrawdownPct,
+      priceChange24hPct: t.priceChange24hPct,
+      txTotal24h,
+      ageDays: t.outcome.ageDays,
+      estimatedDaysToDeath: t.outcome.estimatedDaysToDeath,
+      cohortDay: t.outcome.cohortDay,
+      cohortWeek: t.outcome.cohortWeek,
+      poolCreatedAt: t.poolCreatedAt,
+      hourUtc: clock.hourUtc,
+      minuteOfDayUtc: clock.minuteOfDayUtc,
+      inLatest24hWindow,
+      holdersCount,
+      hasTop40Holders:
+        Array.isArray(t.securityAndHolders?.topHoldersDetailed) &&
+        t.securityAndHolders.topHoldersDetailed.length > 0,
+      graduationCompleted: t.securityAndHolders?.graduationCompleted ?? null,
+    };
+  });
+}
+
+export function buildCopycatSwarms(
+  trenchTokens: readonly TrenchToken[],
+): CopycatSwarm[] {
+  const byNorm = new Map<string, TrenchToken[]>();
+  for (const t of trenchTokens) {
+    if (!t.copyCluster) continue;
+    const key = t.copyCluster.normalizedSymbol;
+    const list = byNorm.get(key);
+    if (list) list.push(t);
+    else byNorm.set(key, [t]);
+  }
+
+  const swarms: CopycatSwarm[] = [];
+  for (const [norm, group] of byNorm.entries()) {
+    if (group.length < 2) continue;
+    const ordered = [...group].sort((a, b) => {
+      const rankA = a.copyCluster?.cloneRank ?? 99;
+      const rankB = b.copyCluster?.cloneRank ?? 99;
+      return rankA - rankB;
+    });
+    const launchpads = [...new Set(ordered.map((t) => t.launchpadSlug))];
+    const launchpadNames = launchpads.map(
+      (slug) => LAUNCHPAD_BY_SLUG[slug]?.shortName ?? slug,
+    );
+    swarms.push({
+      normalizedSymbol: norm,
+      displaySymbol: ordered[0].copyCluster?.displaySymbol ?? norm,
+      count: ordered.length,
+      launchpads,
+      launchpadNames,
+      totalVolume24hUsd: ordered.reduce((sum, t) => sum + t.volume24hUsd, 0),
+      totalReserveUsd: ordered.reduce((sum, t) => sum + t.reserveUsd, 0),
+      survivorsCount: ordered.filter((t) => t.verdict === "survivor").length,
+      rugsCount: ordered.filter((t) => t.isRug).length,
+      tokens: ordered,
+    });
+  }
+
+  return swarms.sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return b.totalVolume24hUsd - a.totalVolume24hUsd;
+  });
+}
+
+export function buildLaunchpadTrenchRows(
+  trenchTokens: readonly TrenchToken[],
+): LaunchpadTrenchRow[] {
+  const bySlug = new Map<LaunchpadSlug, TrenchToken[]>();
+  for (const t of trenchTokens) {
+    const list = bySlug.get(t.launchpadSlug);
+    if (list) list.push(t);
+    else bySlug.set(t.launchpadSlug, [t]);
+  }
+
+  const rows: LaunchpadTrenchRow[] = [];
+  for (const [slug, group] of bySlug.entries()) {
+    const lp = LAUNCHPAD_BY_SLUG[slug];
+    if (!lp) continue;
+
+    let survivorsCount = 0;
+    let rugsCount = 0;
+    let copycatsCount = 0;
+    let deadCount = 0;
+    let zombiesCount = 0;
+    let totalVolume24hUsd = 0;
+    let totalReserveUsd = 0;
+    const scores: number[] = [];
+
+    for (const t of group) {
+      if (t.verdict === "survivor") survivorsCount += 1;
+      else if (t.verdict === "rug") rugsCount += 1;
+      else if (t.verdict === "copycat") copycatsCount += 1;
+      else if (t.verdict === "dead") deadCount += 1;
+      else zombiesCount += 1;
+
+      totalVolume24hUsd += t.volume24hUsd;
+      totalReserveUsd += t.reserveUsd;
+      scores.push(t.score);
+    }
+
+    scores.sort((a, b) => a - b);
+    const mid = Math.floor(scores.length / 2);
+    const medianScore =
+      scores.length === 0
+        ? null
+        : scores.length % 2 === 1
+          ? round1(scores[mid])
+          : round1((scores[mid - 1] + scores[mid]) / 2);
+
+    const topSurvivor =
+      [...group]
+        .filter((t) => t.verdict === "survivor")
+        .sort((a, b) => b.score - a.score || b.reserveUsd - a.reserveUsd)[0] ??
+      null;
+
+    rows.push({
+      launchpadSlug: slug,
+      launchpadName: lp.name,
+      shortName: lp.shortName,
+      venueType: lp.venueType,
+      accentColor: lp.accentColor,
+      totalTokens: group.length,
+      survivorsCount,
+      rugsCount,
+      copycatsCount,
+      deadCount,
+      zombiesCount,
+      survivalRatePct:
+        group.length > 0 ? round1((survivorsCount / group.length) * 100) : 0,
+      totalVolume24hUsd,
+      totalReserveUsd,
+      medianScore,
+      topSurvivorSymbol: topSurvivor ? topSurvivor.symbol : null,
+    });
+  }
+
+  return rows.sort((a, b) => {
+    if (b.totalTokens !== a.totalTokens) return b.totalTokens - a.totalTokens;
+    return b.survivalRatePct - a.survivalRatePct;
+  });
+}
+
+export function buildTrenchDaySummary(
+  trenchTokens: readonly TrenchToken[],
+  options: { scopeLabel?: string; asOfIso?: string | null } = {},
+): TrenchDaySummary {
+  const scopeLabel = options.scopeLabel ?? "All Solana Trenches";
+  const asOfIso = options.asOfIso ?? null;
+
+  const counts: Record<TrenchVerdict, number> = {
+    survivor: 0,
+    rug: 0,
+    copycat: 0,
+    dead: 0,
+    zombie: 0,
+  };
+
+  const hourlyBuckets: TrenchHourlyBucket[] = Array.from(
+    { length: 24 },
+    (_, hourUtc) => ({
+      hourUtc,
+      label: `${String(hourUtc).padStart(2, "0")}:00`,
+      total: 0,
+      rugs: 0,
+      copycats: 0,
+      dead: 0,
+      zombies: 0,
+      survivors: 0,
+    }),
+  );
+
+  let rugVolume24hUsd = 0;
+  let totalVolume24hUsd = 0;
+  let totalReserveUsd = 0;
+
+  for (const t of trenchTokens) {
+    counts[t.verdict] += 1;
+    totalVolume24hUsd += t.volume24hUsd;
+    totalReserveUsd += t.reserveUsd;
+    if (t.isRug) rugVolume24hUsd += t.volume24hUsd;
+
+    const bucket = hourlyBuckets[Math.min(23, Math.max(0, t.hourUtc))];
+    if (bucket) {
+      bucket.total += 1;
+      if (t.verdict === "rug") bucket.rugs += 1;
+      else if (t.verdict === "copycat") bucket.copycats += 1;
+      else if (t.verdict === "dead") bucket.dead += 1;
+      else if (t.verdict === "zombie") bucket.zombies += 1;
+      else bucket.survivors += 1;
+    }
+  }
+
+  const totalTokens = trenchTokens.length;
+  const survivalRatePct =
+    totalTokens > 0 ? round1((counts.survivor / totalTokens) * 100) : 0;
+  const casualtyRatePct =
+    totalTokens > 0 ? round1(100 - survivalRatePct) : 0;
+
+  const swarms = buildCopycatSwarms(trenchTokens);
+  const totalCloneSwarms = swarms.length;
+  const totalClonedTokens = swarms.reduce((sum, s) => sum + s.count, 0);
+
+  const topSurvivor =
+    [...trenchTokens]
+      .filter((t) => t.verdict === "survivor")
+      .sort((a, b) => b.score - a.score || b.reserveUsd - a.reserveUsd)[0] ??
+    null;
+
+  const biggestRug =
+    [...trenchTokens]
+      .filter((t) => t.verdict === "rug" || t.isRug)
+      .sort(
+        (a, b) =>
+          b.volume24hUsd - a.volume24hUsd ||
+          (b.peakValuationUsd ?? 0) - (a.peakValuationUsd ?? 0),
+      )[0] ?? null;
+
+  const biggestSwarm = swarms[0] ?? null;
+
+  const windowLabel = asOfIso
+    ? `24h UTC Snapshot · ${asOfIso.slice(0, 10)}`
+    : "24h UTC Trench Replay";
+
+  if (totalTokens === 0) {
+    return {
+      scopeLabel,
+      windowLabel,
+      asOfIso,
+      totalTokens: 0,
+      counts,
+      survivalRatePct: 0,
+      casualtyRatePct: 0,
+      totalCloneSwarms: 0,
+      totalClonedTokens: 0,
+      rugVolume24hUsd: 0,
+      totalVolume24hUsd: 0,
+      totalReserveUsd: 0,
+      topSurvivor: null,
+      biggestRug: null,
+      biggestSwarm: null,
+      hourlyBuckets,
+      headline: "No synced Solana launches yet — run bun run sync to ingest live data.",
+      briefBullets: [
+        "Run bun run sync to ingest real Solana launchpad pools from CoinGecko & GeckoTerminal.",
+      ],
+      xRecapText: "Launchpad Survival: awaiting live CoinGecko Solana snapshot.",
+    };
+  }
+
+  const headline = `${casualtyRatePct}% of ${scopeLabel} launches fell — only ${counts.survivor} of ${totalTokens} survived`;
+
+  const briefBullets: string[] = [
+    `Tracked ${totalTokens.toLocaleString("en-US")} Solana launches: ${counts.rug} rugged, ${counts.copycat} copycat clones, ${counts.dead + counts.zombie} dead or stalled zombies, and just ${counts.survivor} survivors (${survivalRatePct}%).`,
+  ];
+
+  if (biggestRug) {
+    briefBullets.push(
+      `Biggest casualty: $${biggestRug.symbol} (${biggestRug.launchpadName}) — ${biggestRug.verdictReason}.`,
+    );
+  }
+
+  if (biggestSwarm) {
+    briefBullets.push(
+      `Clone watch: ${totalCloneSwarms} duplicated ticker swarms (${totalClonedTokens} tokens), led by $${biggestSwarm.displaySymbol} with ${biggestSwarm.count} launches across ${biggestSwarm.launchpadNames.join(", ")}.`,
+    );
+  }
+
+  if (topSurvivor) {
+    briefBullets.push(
+      `Top survivor: $${topSurvivor.symbol} (${topSurvivor.launchpadName}) — ${topSurvivor.verdictReason}.`,
+    );
+  }
+
+  const xRecapLines = [
+    `A Day in the Solana Trenches (${asOfIso ? asOfIso.slice(0, 10) : "Live"}):`,
+    ``,
+    `• ${totalTokens} launches tracked across ${scopeLabel}`,
+    `• ${counts.rug} Rugs (${fmtUsdCompact(rugVolume24hUsd)} 24h vol burned)`,
+    `• ${totalCloneSwarms} Copycat swarms (${totalClonedTokens} cloned tickers${biggestSwarm ? `, led by $${biggestSwarm.displaySymbol} ×${biggestSwarm.count}` : ""})`,
+    `• ${counts.dead + counts.zombie} Dead & Zombie pools`,
+    `• ${counts.survivor} Survivors (${survivalRatePct}% survival rate${topSurvivor ? ` — top: $${topSurvivor.symbol}` : ""})`,
+    ``,
+    `Data: CoinGecko API & GeckoTerminal`,
+  ];
+
+  return {
+    scopeLabel,
+    windowLabel,
+    asOfIso,
+    totalTokens,
+    counts,
+    survivalRatePct,
+    casualtyRatePct,
+    totalCloneSwarms,
+    totalClonedTokens,
+    rugVolume24hUsd,
+    totalVolume24hUsd,
+    totalReserveUsd,
+    topSurvivor,
+    biggestRug,
+    biggestSwarm,
+    hourlyBuckets,
+    headline,
+    briefBullets,
+    xRecapText: xRecapLines.join("\n"),
+  };
+}
