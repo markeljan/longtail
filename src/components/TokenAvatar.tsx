@@ -3,55 +3,54 @@
 import { useState } from "react";
 
 interface TokenAvatarProps {
+  src?: string | null;
+  imageUrl?: string | null;
   symbol: string;
-  name: string;
-  imageUrl: string | null;
-  size?: "sm" | "md" | "lg";
+  name?: string;
+  size?: number | "sm" | "md" | "lg";
 }
 
-const SIZE_CLASSES: Record<NonNullable<TokenAvatarProps["size"]>, string> = {
-  sm: "h-7 w-7 text-[10px]",
-  md: "h-9 w-9 text-xs",
-  lg: "h-12 w-12 text-sm",
-};
+function resolveAvatarSize(size: number | "sm" | "md" | "lg"): number {
+  if (typeof size === "number") return size;
+  if (size === "sm") return 30;
+  if (size === "lg") return 48;
+  return 36;
+}
 
-/**
- * Renders a token logo with a graceful initials avatar fallback when `imageUrl`
- * is missing or fails to load, preventing broken image icons or console noise.
- */
 export function TokenAvatar({
+  src,
+  imageUrl,
   symbol,
   name,
-  imageUrl,
-  size = "md",
+  size = 36,
 }: TokenAvatarProps) {
   const [failed, setFailed] = useState(false);
+  const px = resolveAvatarSize(size);
+  const resolvedSrc = src ?? imageUrl ?? null;
+  const initials = (symbol.replace(/[^a-zA-Z0-9]/g, "").slice(0, 3) || "?").toUpperCase();
 
-  const initials = (symbol || name || "?")
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(0, 3)
-    .toUpperCase() || "?";
-
-  if (!imageUrl || failed) {
+  if (!resolvedSrc || failed) {
     return (
-      <span
-        className={`inline-flex shrink-0 items-center justify-center rounded-full border border-border-strong bg-bg-elevated font-mono font-semibold text-text-secondary ${SIZE_CLASSES[size]}`}
-        aria-label={`${symbol || name} avatar`}
+      <div
+        style={{ width: px, height: px }}
+        className="flex shrink-0 items-center justify-center border border-border-strong bg-bg-elevated font-display text-xs font-bold uppercase tracking-wider text-accent-amber"
+        aria-hidden="true"
       >
         {initials}
-      </span>
+      </div>
     );
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element
+    /* eslint-disable-next-line @next/next/no-img-element */
     <img
-      src={imageUrl}
-      alt={`${symbol || name} logo`}
+      src={resolvedSrc}
+      alt={`${name ?? symbol} token icon`}
+      width={px}
+      height={px}
       onError={() => setFailed(true)}
-      loading="lazy"
-      decoding="async"
-      className={`shrink-0 rounded-full border border-border-hairline bg-bg-elevated object-cover ${SIZE_CLASSES[size]}`}
+      className="shrink-0 border border-border-strong bg-bg-recessed object-cover"
+      style={{ width: px, height: px }}
     />
   );
 }

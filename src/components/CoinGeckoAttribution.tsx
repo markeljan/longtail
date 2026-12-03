@@ -1,87 +1,16 @@
 import { ExternalLink } from "lucide-react";
 
-const COINGECKO_REFERRAL_URL =
-  "https://www.coingecko.com/en/api?utm_source=launchpad-survival&utm_medium=referral";
-const GECKOTERMINAL_REFERRAL_URL =
-  "https://www.geckoterminal.com?utm_source=launchpad-survival&utm_medium=referral";
-
 interface CoinGeckoAttributionProps {
-  variant?: "inline" | "footer";
+  variant?: "inline" | "footer" | "compact";
   className?: string;
 }
 
-/**
- * Complies with CoinGecko's brand attribution guidelines by clearly crediting
- * CoinGecko API and GeckoTerminal with outbound referral links without
- * implying partnership or endorsement.
- */
-export function CoinGeckoAttribution({
-  variant = "inline",
-  className = "",
-}: CoinGeckoAttributionProps) {
-  if (variant === "footer") {
-    return (
-      <div
-        className={`flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-text-secondary ${className}`}
-      >
-        <CoinGeckoGlyph />
-        <span>
-          Powered by{" "}
-          <a
-            href={COINGECKO_REFERRAL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-text-primary underline decoration-border-strong underline-offset-4 transition-colors hover:text-status-thriving"
-          >
-            CoinGecko API
-            <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
-          </a>{" "}
-          <span className="text-text-muted">•</span> On-chain data by{" "}
-          <a
-            href={GECKOTERMINAL_REFERRAL_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-medium text-text-primary underline decoration-border-strong underline-offset-4 transition-colors hover:text-status-surviving"
-          >
-            GeckoTerminal
-            <ExternalLink className="h-3 w-3 opacity-70" aria-hidden="true" />
-          </a>
-        </span>
-      </div>
-    );
-  }
+const COINGECKO_URL =
+  "https://www.coingecko.com/en/api?utm_source=launchpad-survival&utm_medium=referral";
+const GECKOTERMINAL_URL =
+  "https://www.geckoterminal.com?utm_source=launchpad-survival&utm_medium=referral";
 
-  return (
-    <div
-      className={`inline-flex flex-wrap items-center gap-2 rounded-md border border-border-hairline bg-bg-surface/80 px-2.5 py-1.5 text-[11px] text-text-secondary ${className}`}
-    >
-      <CoinGeckoGlyph />
-      <span>
-        Powered by{" "}
-        <a
-          href={COINGECKO_REFERRAL_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-text-primary underline decoration-border-strong underline-offset-2 hover:text-status-thriving"
-        >
-          CoinGecko API
-        </a>
-        {" • "}
-        On-chain data by{" "}
-        <a
-          href={GECKOTERMINAL_REFERRAL_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-text-primary underline decoration-border-strong underline-offset-2 hover:text-status-surviving"
-        >
-          GeckoTerminal
-        </a>
-      </span>
-    </div>
-  );
-}
-
-function CoinGeckoGlyph() {
+function CoinGeckoMark() {
   return (
     <svg
       width="16"
@@ -91,22 +20,114 @@ function CoinGeckoGlyph() {
       aria-hidden="true"
       className="shrink-0"
     >
-      <circle
-        cx="12"
-        cy="12"
-        r="10.5"
-        fill="#141a24"
-        stroke="#8dc63f"
-        strokeWidth="1.5"
-      />
-      <circle cx="12" cy="12" r="6" fill="#8dc63f" fillOpacity="0.2" />
-      <circle cx="14" cy="10" r="1.5" fill="#8dc63f" />
+      <circle cx="12" cy="12" r="10.5" fill="#4aba6a" fillOpacity="0.16" stroke="#4aba6a" strokeWidth="1.5" />
       <path
-        d="M8 14.5C9.3 15.8 11.4 16.2 13.5 15.4"
-        stroke="#8dc63f"
-        strokeWidth="1.5"
-        strokeLinecap="round"
+        d="M8.5 14.5C9.5 16 11.2 16.8 13.2 16.6C15.5 16.3 17 14.4 17 12.2C17 9.6 14.9 7.6 12.1 7.6C9.5 7.6 7.5 9.4 7.5 11.9"
+        stroke="#4aba6a"
+        strokeWidth="1.7"
+        strokeLinecap="square"
       />
+      <circle cx="13.8" cy="10.5" r="1.2" fill="#e8a828" />
     </svg>
+  );
+}
+
+export function CoinGeckoAttribution({
+  variant = "inline",
+  className = "",
+}: CoinGeckoAttributionProps) {
+  if (variant === "compact") {
+    return (
+      <div
+        className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-text-secondary ${className}`}
+      >
+        <CoinGeckoMark />
+        <span>
+          Data by{" "}
+          <a
+            href={COINGECKO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-text-primary underline decoration-border-strong hover:text-accent-amber"
+          >
+            CoinGecko API
+          </a>{" "}
+          &amp;{" "}
+          <a
+            href={GECKOTERMINAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-text-primary underline decoration-border-strong hover:text-accent-amber"
+          >
+            GeckoTerminal
+          </a>
+        </span>
+      </div>
+    );
+  }
+
+  if (variant === "footer") {
+    return (
+      <div
+        className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-text-secondary ${className}`}
+      >
+        <CoinGeckoMark />
+        <span>
+          Powered by{" "}
+          <a
+            href={COINGECKO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-medium text-text-primary underline decoration-border-strong hover:text-accent-amber"
+          >
+            CoinGecko API
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>{" "}
+          · On-chain Solana DEX data provided by{" "}
+          <a
+            href={GECKOTERMINAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 font-medium text-text-primary underline decoration-border-strong hover:text-accent-amber"
+          >
+            GeckoTerminal
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline bg-bg-recessed px-4 py-2.5 text-xs text-text-secondary ${className}`}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <CoinGeckoMark />
+        <span>
+          Powered by{" "}
+          <a
+            href={COINGECKO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-text-primary underline decoration-border-strong hover:text-accent-amber"
+          >
+            CoinGecko API
+          </a>{" "}
+          · On-chain pool telemetry by{" "}
+          <a
+            href={GECKOTERMINAL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-text-primary underline decoration-border-strong hover:text-accent-amber"
+          >
+            GeckoTerminal
+          </a>
+        </span>
+      </div>
+      <span className="font-numeric text-[11px] text-text-muted">
+        Independent analytics · Real API snapshots only
+      </span>
+    </div>
   );
 }

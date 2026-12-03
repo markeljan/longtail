@@ -129,3 +129,45 @@ export function formatDateUtc(
   const min = String(parsed.getUTCMinutes()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd} ${hh}:${min} UTC`;
 }
+
+export function getSectorCode(indexZeroBased: number): string {
+  return `SEC-${String(indexZeroBased + 1).padStart(2, "0")}`;
+}
+
+export interface SectorStatusStamp {
+  label: "HOLDING" | "CONTESTED" | "ZOMBIE" | "OVERRUN" | "LOST" | "NO DATA";
+  tone: "thriving" | "surviving" | "zombie" | "dead" | "muted";
+}
+
+export function getSectorStatusStamp(row: {
+  totalTokens: number;
+  medianScore: number | null;
+  outcomeCounts: {
+    thriving: number;
+    surviving: number;
+    zombie: number;
+    dead: number;
+  };
+}): SectorStatusStamp {
+  if (row.totalTokens === 0 || row.medianScore === null) {
+    return { label: "NO DATA", tone: "muted" };
+  }
+  const deadShare = row.outcomeCounts.dead / row.totalTokens;
+  const aliveShare =
+    (row.outcomeCounts.thriving + row.outcomeCounts.surviving) / row.totalTokens;
+
+  if (deadShare >= 0.99 || (row.medianScore < 15 && aliveShare === 0)) {
+    return { label: "LOST", tone: "dead" };
+  }
+  if (deadShare >= 0.6 || row.medianScore < 22) {
+    return { label: "OVERRUN", tone: "dead" };
+  }
+  if (aliveShare >= 0.5 && row.medianScore >= 50) {
+    return { label: "HOLDING", tone: "thriving" };
+  }
+  if (aliveShare >= 0.25 && row.medianScore >= 38) {
+    return { label: "CONTESTED", tone: "surviving" };
+  }
+  return { label: "ZOMBIE", tone: "zombie" };
+}
+

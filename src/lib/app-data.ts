@@ -10,7 +10,9 @@ import {
   type LaunchpadPageData,
   type LaunchpadSlug,
   type ScoringFormulaSpec,
+  type TokenDirectoryEntry,
   type TokenPageData,
+  type TokenWithOutcome,
   buildTierCapabilityReport,
 } from "./contracts";
 import {
@@ -41,6 +43,25 @@ async function resolveSolPriceUsd(
   if (!meta) return null;
   const parsed = Number(meta);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function toTokenDirectory(tokens: readonly TokenWithOutcome[]): TokenDirectoryEntry[] {
+  return [...tokens]
+    .sort((a, b) => {
+      if (b.outcome.score !== a.outcome.score) {
+        return b.outcome.score - a.outcome.score;
+      }
+      return b.reserveUsd - a.reserveUsd;
+    })
+    .map((t) => ({
+      tokenAddress: t.tokenAddress,
+      symbol: t.symbol,
+      name: t.name,
+      launchpadSlug: t.launchpadSlug,
+      outcomeClass: t.outcome.outcomeClass,
+      score: t.outcome.score,
+      reserveUsd: t.reserveUsd,
+    }));
 }
 
 export function getScoringFormulaSpec(): ScoringFormulaSpec {
@@ -120,6 +141,7 @@ export async function getDashboardData(): Promise<DashboardPageData> {
     weeklyNote,
     topThrivingTokens,
     notableDeadTokens,
+    tokenDirectory: toTokenDirectory(tokens),
   };
 }
 
@@ -156,13 +178,15 @@ export async function getLaunchpadPageData(
   if (!launchpad) return null;
 
   const storage = await getReadyStorage();
-  const [latestSync, tokens] = await Promise.all([
+  const [latestSync, allTokens] = await Promise.all([
     storage.getLatestSyncRun(),
-    storage.listTokensWithOutcomes({ launchpadSlug: slug }),
+    storage.listTokensWithOutcomes(),
   ]);
 
+  const tokens = allTokens.filter((t) => t.launchpadSlug === slug);
   const tier = detectApiTier();
   const tierReport = buildTierCapabilityReport(tier);
+  const solPriceUsd = await resolveSolPriceUsd(storage, latestSync?.solPriceUsd);
   const asOfIso =
     latestSync?.finishedAt ??
     (tokens.length > 0 ? tokens[0].snapshotAt : null);
@@ -191,12 +215,14 @@ export async function getLaunchpadPageData(
   return {
     launchpad,
     asOfIso,
+    solPriceUsd,
     tierReport,
     summary,
     weeklyCohorts,
     dailyCohorts,
     tokens: sortedTokens,
     formulaSpec: SCORING_FORMULA_SPEC,
+    tokenDirectory: toTokenDirectory(allTokens),
   };
 }
 
@@ -210,25 +236,30 @@ export async function getTokenPageData(
   const launchpad = LAUNCHPAD_BY_SLUG[token.launchpadSlug];
   if (!launchpad) return null;
 
-  const [latestSync, dailyOhlcv, hourlyOhlcv, snapshots] = await Promise.all([
-    storage.getLatestSyncRun(),
-    storage.getOhlcvCandles(token.poolAddress, "day"),
-    storage.getOhlcvCandles(token.poolAddress, "hour"),
-    storage.getSnapshots(token.tokenAddress),
-  ]);
+  const [latestSync, allTokens, dailyOhlcv, hourlyOhlcv, snapshots] =
+    await Promise.all([
+      storage.getLatestSyncRun(),
+      storage.listTokensWithOutcomes(),
+      storage.getOhlcvCandles(token.poolAddress, "day"),
+      storage.getOhlcvCandles(token.poolAddress, "hour"),
+      storage.getSnapshots(token.tokenAddress),
+    ]);
 
   const tier = detectApiTier();
   const tierReport = buildTierCapabilityReport(tier);
+  const solPriceUsd = await resolveSolPriceUsd(storage, latestSync?.solPriceUsd);
 
   return {
     token,
     launchpad,
     asOfIso: latestSync?.finishedAt ?? token.snapshotAt,
+    solPriceUsd,
     tierReport,
     dailyOhlcv,
     hourlyOhlcv,
     snapshots,
     formulaSpec: SCORING_FORMULA_SPEC,
+    tokenDirectory: toTokenDirectory(allTokens),
   };
 }
 

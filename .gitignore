@@ -14,3 +14,7 @@ build/
 *.db-shm
 next-env.d.ts
 tsconfig.tsbuildinfo
+.impeccable/config.local.json
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/

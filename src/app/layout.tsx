@@ -1,32 +1,56 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Martian_Mono, Oswald, Public_Sans } from "next/font/google";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
+const oswald = Oswald({
   subsets: ["latin"],
-  variable: "--font-space-grotesk",
+  weight: ["500", "600", "700"],
+  variable: "--font-oswald",
   display: "swap",
 });
 
-const inter = Inter({
+const publicSans = Public_Sans({
   subsets: ["latin"],
-  variable: "--font-inter",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-public-sans",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const martianMono = Martian_Mono({
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  weight: ["400", "500", "600"],
+  variable: "--font-martian-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
-  ),
-  title: "Launchpad Survival — Solana Token Cohort & Liquidity Mortality Index",
+  title: {
+    default: "Launchpad Survival — Solana Quarantine Command & Mortality Index",
+    template: "%s — Launchpad Survival",
+  },
   description:
-    "Cohort survival analysis tracking how many Solana launchpad tokens retain real liquidity at 7 and 30 days, powered by CoinGecko onchain market data.",
+    "Live Solana launchpad survival board tracking 1-, 7-, and 30-day token survival, outcome grades, and cohort decay from real CoinGecko onchain market data.",
+  openGraph: {
+    title: "Launchpad Survival — Solana Quarantine Command & Mortality Index",
+    description:
+      "Live Solana launchpad survival board tracking 1-, 7-, and 30-day token survival, outcome grades, and cohort decay from real CoinGecko onchain market data.",
+    type: "website",
+    images: [
+      {
+        url: "/api/og/cohort/latest",
+        width: 1200,
+        height: 630,
+        alt: "Launchpad Survival — Latest Solana Launch Cohort Card",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Launchpad Survival — Solana Quarantine Command & Mortality Index",
+    description:
+      "Live Solana launchpad survival board powered by CoinGecko onchain data.",
+    images: ["/api/og/cohort/latest"],
+  },
 };
 
 export default function RootLayout({
@@ -37,9 +61,9 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable} dark`}
+      className={`${oswald.variable} ${publicSans.variable} ${martianMono.variable} dark`}
     >
-      <body className="min-h-screen bg-bg-canvas text-text-primary antialiased selection:bg-status-surviving/25 selection:text-text-primary">
+      <body className="min-h-screen bg-bg-canvas text-text-primary antialiased overflow-x-clip">
         {children}
       </body>
     </html>

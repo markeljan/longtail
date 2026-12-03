@@ -414,7 +414,7 @@ export const OUTCOME_CLASS_META: Readonly<Record<OutcomeClass, OutcomeClassMeta>
     shortLabel: "Thriving",
     description:
       "Strong liquidity depth, sustained trading volume, resilient valuation, and healthy onchain structure (score >= 70 with active liquidity & flow).",
-    colorHex: "#10b981",
+    colorHex: "#4aba6a",
   },
   surviving: {
     key: "surviving",
@@ -422,7 +422,7 @@ export const OUTCOME_CLASS_META: Readonly<Record<OutcomeClass, OutcomeClassMeta>
     shortLabel: "Surviving",
     description:
       "Retains meaningful tradable liquidity and active organic volume beyond launch hype (score >= 45 with reserve >= $5,000 and 24h volume >= $500).",
-    colorHex: "#38bdf8",
+    colorHex: "#4a90b8",
   },
   zombie: {
     key: "zombie",
@@ -430,7 +430,7 @@ export const OUTCOME_CLASS_META: Readonly<Record<OutcomeClass, OutcomeClassMeta>
     shortLabel: "Zombie",
     description:
       "Pool still holds residual liquidity or trickle trades, but volume, participation, or valuation has severely decayed.",
-    colorHex: "#f59e0b",
+    colorHex: "#d98a22",
   },
   dead: {
     key: "dead",
@@ -438,7 +438,7 @@ export const OUTCOME_CLASS_META: Readonly<Record<OutcomeClass, OutcomeClassMeta>
     shortLabel: "Dead",
     description:
       "Liquidity drained (< $1,000) or effectively untraded (< $100 24h volume with <= 2 trades) or collapsed near zero.",
-    colorHex: "#f43f5e",
+    colorHex: "#d13b30",
   },
 };
 
@@ -663,6 +663,16 @@ export interface StorageAdapter {
  * Page-level server view-model DTOs shared between Coordinator wiring (`src/lib/app-data.ts`)
  * and `@web` App Router pages & OG share card routes.
  */
+export interface TokenDirectoryEntry {
+  tokenAddress: string;
+  symbol: string;
+  name: string;
+  launchpadSlug: LaunchpadSlug;
+  outcomeClass: OutcomeClass;
+  score: number;
+  reserveUsd: number;
+}
+
 export interface DashboardPageData {
   asOfIso: string | null;
   solPriceUsd: number | null;
@@ -682,28 +692,33 @@ export interface DashboardPageData {
   weeklyNote: WeeklyInsightNote;
   topThrivingTokens: TokenWithOutcome[];
   notableDeadTokens: TokenWithOutcome[];
+  tokenDirectory: TokenDirectoryEntry[];
 }
 
 export interface LaunchpadPageData {
   launchpad: LaunchpadDefinition;
   asOfIso: string | null;
+  solPriceUsd: number | null;
   tierReport: TierCapabilityReport;
   summary: LaunchpadLeaderboardRow;
   weeklyCohorts: CohortPoint[];
   dailyCohorts: CohortPoint[];
   tokens: TokenWithOutcome[];
   formulaSpec: ScoringFormulaSpec;
+  tokenDirectory: TokenDirectoryEntry[];
 }
 
 export interface TokenPageData {
   token: TokenWithOutcome;
   launchpad: LaunchpadDefinition;
   asOfIso: string | null;
+  solPriceUsd: number | null;
   tierReport: TierCapabilityReport;
   dailyOhlcv: OhlcvCandle[];
   hourlyOhlcv: OhlcvCandle[];
   snapshots: TokenSnapshotPoint[];
   formulaSpec: ScoringFormulaSpec;
+  tokenDirectory: TokenDirectoryEntry[];
 }
 
 export interface LaunchpadOgData {
