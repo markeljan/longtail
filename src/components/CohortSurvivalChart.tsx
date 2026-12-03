@@ -9,6 +9,7 @@ import {
   type LaunchpadSlug,
   type OutcomeClass,
 } from "@/lib/contracts";
+import { BarricadeBar } from "./BarricadeBar";
 import {
   formatCount,
   formatPct,
@@ -21,15 +22,30 @@ interface CohortSurvivalChartProps {
   dailyCohorts: CohortPoint[];
   launchpadFilterOptions?: Array<{ slug: LaunchpadSlug; label: string }>;
   lockedLaunchpadLabel?: string;
+  launchpadName?: string;
+  launchpadSlug?: LaunchpadSlug;
 }
 
-const OUTCOME_KEYS: OutcomeClass[] = ["thriving", "surviving", "zombie", "dead"];
+const OUTCOME_KEYS: OutcomeClass[] = [
+  "thriving",
+  "surviving",
+  "zombie",
+  "dead",
+];
+
+const OUTCOME_PALETTE: Record<OutcomeClass, string> = {
+  thriving: "#4aba6a",
+  surviving: "#4a90b8",
+  zombie: "#d98a22",
+  dead: "#d13b30",
+};
 
 export function CohortSurvivalChart({
   weeklyCohorts,
   dailyCohorts,
   launchpadFilterOptions,
   lockedLaunchpadLabel,
+  launchpadName,
 }: CohortSurvivalChartProps) {
   const [granularity, setGranularity] = useState<"week" | "day">("week");
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -37,9 +53,10 @@ export function CohortSurvivalChart({
     "outcomes" | "survival"
   >("outcomes");
 
+  const resolvedSectorLabel = lockedLaunchpadLabel ?? launchpadName;
+
   const activeCohorts = useMemo(() => {
     const list = granularity === "week" ? weeklyCohorts : dailyCohorts;
-    // Keep up to 16 most recent cohorts sorted chronologically ascending
     return [...list]
       .sort((a, b) => a.cohortKey.localeCompare(b.cohortKey))
       .slice(-16);
@@ -60,9 +77,8 @@ export function CohortSurvivalChart({
     return m > 0 ? m : 1;
   }, [activeCohorts]);
 
-  // SVG dimensions
   const width = 760;
-  const height = 270;
+  const height = 276;
   const padLeft = 46;
   const padRight = 18;
   const padTop = 20;
@@ -81,7 +97,6 @@ export function CohortSurvivalChart({
           y: padTop + plotH - (pct / 100) * plotH,
         }));
 
-  // Build polyline paths for 1d, 7d, 30d survival when in survival view
   function buildSurvivalPolyline(
     extractor: (c: CohortPoint) => number | null,
   ): string {
@@ -91,45 +106,47 @@ export function CohortSurvivalChart({
       const val = extractor(cohort);
       if (val === null || !Number.isFinite(val)) return;
       const x = padLeft + i * slotW + slotW / 2;
-      const y = padTop + plotH - (Math.max(0, Math.min(100, val)) / 100) * plotH;
+      const y =
+        padTop + plotH - (Math.max(0, Math.min(100, val)) / 100) * plotH;
       pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
     });
     return pts.join(" ");
   }
 
   return (
-    <div className="rounded-xl border border-border-hairline bg-bg-surface p-4 sm:p-5">
-      <div className="flex flex-col gap-3 border-b border-border-hairline pb-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="border border-border-strong bg-bg-surface">
+      {/* Header Bar */}
+      <div className="flex flex-col gap-3 border-b border-border-strong bg-bg-elevated px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-base font-semibold text-text-primary">
-              Launch Cohort Survival Explorer
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h3 className="font-display text-lg font-bold uppercase tracking-[0.05em] text-text-primary">
+              Launch Cohort Survival Waves
             </h3>
-            {lockedLaunchpadLabel ? (
-              <span className="rounded border border-border-hairline bg-bg-elevated px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-text-secondary">
-                {lockedLaunchpadLabel}
+            {resolvedSectorLabel ? (
+              <span className="border border-accent-amber/70 bg-accent-amber-soft px-2 py-0.5 font-numeric text-[10px] font-semibold uppercase tracking-wider text-accent-amber">
+                {resolvedSectorLabel}
               </span>
             ) : null}
           </div>
           <p className="mt-0.5 text-xs text-text-secondary">
             Tokens grouped by UTC pool creation {granularity}. Hover or click a
-            bar to inspect exact survival horizons and sample sizes.
+            wave bar to inspect survival horizons and sample sizes.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex rounded-md border border-border-hairline bg-bg-elevated/60 p-0.5"
+            className="inline-flex border border-border-strong bg-bg-recessed p-0.5"
             role="group"
             aria-label="Chart metric mode"
           >
             <button
               type="button"
               onClick={() => setSelectedMetric("outcomes")}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`px-2.5 py-1 font-display text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
                 selectedMetric === "outcomes"
-                  ? "bg-bg-surface text-text-primary shadow-sm"
-                  : "text-text-muted hover:text-text-primary"
+                  ? "bg-accent-amber text-bg-canvas"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
               Outcome Mix
@@ -137,10 +154,10 @@ export function CohortSurvivalChart({
             <button
               type="button"
               onClick={() => setSelectedMetric("survival")}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`px-2.5 py-1 font-display text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
                 selectedMetric === "survival"
-                  ? "bg-bg-surface text-text-primary shadow-sm"
-                  : "text-text-muted hover:text-text-primary"
+                  ? "bg-accent-amber text-bg-canvas"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
               1d / 7d / 30d Rates
@@ -148,7 +165,7 @@ export function CohortSurvivalChart({
           </div>
 
           <div
-            className="inline-flex rounded-md border border-border-hairline bg-bg-elevated/60 p-0.5"
+            className="inline-flex border border-border-strong bg-bg-recessed p-0.5"
             role="group"
             aria-label="Cohort time granularity"
           >
@@ -158,10 +175,10 @@ export function CohortSurvivalChart({
                 setGranularity("week");
                 setSelectedIndex(null);
               }}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`px-2.5 py-1 font-display text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
                 granularity === "week"
-                  ? "bg-bg-surface text-text-primary shadow-sm"
-                  : "text-text-muted hover:text-text-primary"
+                  ? "bg-accent-amber text-bg-canvas"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
               Weekly
@@ -172,10 +189,10 @@ export function CohortSurvivalChart({
                 setGranularity("day");
                 setSelectedIndex(null);
               }}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`px-2.5 py-1 font-display text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
                 granularity === "day"
-                  ? "bg-bg-surface text-text-primary shadow-sm"
-                  : "text-text-muted hover:text-text-primary"
+                  ? "bg-accent-amber text-bg-canvas"
+                  : "text-text-secondary hover:text-text-primary"
               }`}
             >
               Daily
@@ -185,13 +202,15 @@ export function CohortSurvivalChart({
       </div>
 
       {launchpadFilterOptions && launchpadFilterOptions.length > 0 ? (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="text-text-muted">Drill down by venue:</span>
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-border-hairline bg-bg-recessed px-4 py-2 font-numeric text-[11px] sm:px-5">
+          <span className="uppercase tracking-wider text-text-muted">
+            Sector Drilldown:
+          </span>
           {launchpadFilterOptions.slice(0, 6).map((opt) => (
             <Link
               key={opt.slug}
               href={`/launchpad/${opt.slug}`}
-              className="rounded border border-border-hairline bg-bg-elevated/50 px-2 py-0.5 text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
+              className="border border-border-strong bg-bg-surface px-2 py-0.5 text-text-secondary transition-colors hover:border-accent-amber hover:text-accent-amber"
             >
               {opt.label}
             </Link>
@@ -200,7 +219,7 @@ export function CohortSurvivalChart({
       ) : null}
 
       {activeCohorts.length === 0 ? (
-        <div className="mt-4 rounded-lg border border-dashed border-border-strong bg-bg-elevated/30 px-5 py-12 text-center">
+        <div className="px-5 py-12 text-center">
           <p className="text-sm font-medium text-text-primary">
             No {granularity}ly launch cohorts available yet
           </p>
@@ -210,16 +229,17 @@ export function CohortSurvivalChart({
           </p>
         </div>
       ) : (
-        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_270px]">
-          <div className="min-w-0">
-            <div className="w-full overflow-x-auto">
+        <div className="grid divide-y divide-border-hairline lg:grid-cols-[minmax(0,1fr)_300px] lg:divide-x lg:divide-y-0">
+          {/* SVG Chart Panel */}
+          <div className="min-w-0 p-4 sm:p-5">
+            <div className="w-full overflow-x-auto bg-bg-recessed border border-border-hairline p-2">
               <svg
                 viewBox={`0 0 ${width} ${height}`}
                 className="h-auto w-full min-w-[540px] select-none"
                 role="img"
                 aria-label="Cohort survival chart"
               >
-                {/* Horizontal gridlines */}
+                {/* Horizontal olive-iron gridlines */}
                 {yTicks.map((tick, idx) => (
                   <g key={idx}>
                     <line
@@ -227,14 +247,14 @@ export function CohortSurvivalChart({
                       x2={width - padRight}
                       y1={tick.y}
                       y2={tick.y}
-                      stroke="#1e2633"
+                      stroke="#2a3326"
                       strokeDasharray={idx === 0 ? undefined : "3 3"}
                     />
                     <text
                       x={padLeft - 8}
                       y={tick.y + 3}
                       textAnchor="end"
-                      className="fill-[#64748b] font-mono text-[10px]"
+                      className="fill-[#828d79] font-mono text-[10px]"
                     >
                       {selectedMetric === "outcomes"
                         ? tick.val
@@ -256,8 +276,18 @@ export function CohortSurvivalChart({
                       <g
                         key={cohort.cohortKey}
                         className="cursor-pointer"
+                        tabIndex={0}
+                        role="button"
+                        aria-label={`Inspect cohort ${cohort.cohortKey} (${cohort.tokenCount} tokens)`}
                         onMouseEnter={() => setSelectedIndex(idx)}
+                        onFocus={() => setSelectedIndex(idx)}
                         onClick={() => setSelectedIndex(idx)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedIndex(idx);
+                          }
+                        }}
                       >
                         {isActive ? (
                           <rect
@@ -265,9 +295,9 @@ export function CohortSurvivalChart({
                             y={padTop}
                             width={barW + 8}
                             height={plotH}
-                            rx={4}
-                            fill="#171d28"
-                            opacity={0.75}
+                            fill="#1f261c"
+                            stroke="#e8a828"
+                            strokeWidth="1.25"
                           />
                         ) : null}
 
@@ -283,8 +313,8 @@ export function CohortSurvivalChart({
                               y={currentY}
                               width={barW}
                               height={Math.max(1.5, segH)}
-                              fill={OUTCOME_CLASS_META[key].colorHex}
-                              opacity={isActive ? 1 : 0.84}
+                              fill={OUTCOME_PALETTE[key]}
+                              opacity={isActive ? 1 : 0.85}
                             />
                           );
                         })}
@@ -297,7 +327,9 @@ export function CohortSurvivalChart({
                             y={padTop + plotH + 18}
                             textAnchor="middle"
                             className={`font-mono text-[9px] ${
-                              isActive ? "fill-[#f1f5f9]" : "fill-[#64748b]"
+                              isActive
+                                ? "fill-[#e8a828] font-semibold"
+                                : "fill-[#828d79]"
                             }`}
                           >
                             {cohort.cohortKey.slice(5)}
@@ -314,17 +346,17 @@ export function CohortSurvivalChart({
                       [
                         {
                           key: "1d",
-                          color: "#10b981",
+                          color: "#4aba6a",
                           fn: (c: CohortPoint) => c.survival1d.ratePct,
                         },
                         {
                           key: "7d",
-                          color: "#38bdf8",
+                          color: "#4a90b8",
                           fn: (c: CohortPoint) => c.survival7d.ratePct,
                         },
                         {
                           key: "30d",
-                          color: "#a78bfa",
+                          color: "#e8a828",
                           fn: (c: CohortPoint) => c.survival30d.ratePct,
                         },
                       ] as const
@@ -338,8 +370,8 @@ export function CohortSurvivalChart({
                               fill="none"
                               stroke={series.color}
                               strokeWidth="2.2"
-                              strokeLinejoin="round"
-                              strokeLinecap="round"
+                              strokeLinejoin="miter"
+                              strokeLinecap="square"
                               points={points}
                             />
                           ) : null}
@@ -360,7 +392,7 @@ export function CohortSurvivalChart({
                                 cy={cy}
                                 r={idx === activeIndex ? 5 : 3.2}
                                 fill={series.color}
-                                stroke="#090b0f"
+                                stroke="#111410"
                                 strokeWidth="1.5"
                               />
                             );
@@ -377,8 +409,18 @@ export function CohortSurvivalChart({
                         <g
                           key={`hit-${cohort.cohortKey}`}
                           className="cursor-pointer"
+                          tabIndex={0}
+                          role="button"
+                          aria-label={`Inspect cohort ${cohort.cohortKey}`}
                           onMouseEnter={() => setSelectedIndex(idx)}
+                          onFocus={() => setSelectedIndex(idx)}
                           onClick={() => setSelectedIndex(idx)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedIndex(idx);
+                            }
+                          }}
                         >
                           <rect
                             x={x}
@@ -393,7 +435,7 @@ export function CohortSurvivalChart({
                               x2={x + slotW / 2}
                               y1={padTop}
                               y2={padTop + plotH}
-                              stroke="#2c3749"
+                              stroke="#e8a828"
                               strokeDasharray="3 3"
                             />
                           ) : null}
@@ -405,7 +447,9 @@ export function CohortSurvivalChart({
                               y={padTop + plotH + 18}
                               textAnchor="middle"
                               className={`font-mono text-[9px] ${
-                                isActive ? "fill-[#f1f5f9]" : "fill-[#64748b]"
+                                isActive
+                                  ? "fill-[#e8a828] font-semibold"
+                                  : "fill-[#828d79]"
                               }`}
                             >
                               {cohort.cohortKey.slice(5)}
@@ -420,16 +464,15 @@ export function CohortSurvivalChart({
             </div>
 
             {/* Chart legend */}
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-numeric text-[11px] uppercase tracking-wider text-text-secondary">
               {selectedMetric === "outcomes" ? (
                 <div className="flex flex-wrap items-center gap-3">
                   {OUTCOME_KEYS.map((k) => (
                     <span key={k} className="inline-flex items-center gap-1.5">
                       <span
-                        className="h-2 w-2 rounded-sm"
-                        style={{
-                          backgroundColor: OUTCOME_CLASS_META[k].colorHex,
-                        }}
+                        className="inline-block h-2 w-2"
+                        style={{ backgroundColor: OUTCOME_PALETTE[k] }}
+                        aria-hidden="true"
                       />
                       <span>{OUTCOME_CLASS_META[k].label}</span>
                     </span>
@@ -438,112 +481,97 @@ export function CohortSurvivalChart({
               ) : (
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-status-thriving" />
+                    <span className="inline-block h-2 w-2 bg-status-thriving" />
                     <span>1-Day Survival</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-status-surviving" />
+                    <span className="inline-block h-2 w-2 bg-status-surviving" />
                     <span>7-Day Survival</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#a78bfa]" />
+                    <span className="inline-block h-2 w-2 bg-accent-amber" />
                     <span>30-Day Survival</span>
                   </span>
                 </div>
               )}
-              <span>UTC cohort dates (MM-DD)</span>
+              <span className="text-text-muted">UTC Cohort Dates (MM-DD)</span>
             </div>
           </div>
 
-          {/* Cohort detail inspector */}
-          <aside className="flex flex-col justify-between rounded-lg border border-border-hairline bg-bg-elevated/60 p-4">
+          {/* Cohort Detail Inspector */}
+          <aside className="flex min-w-0 flex-col justify-between bg-bg-elevated/35 p-4 sm:p-5">
             {inspectedCohort ? (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div className="flex items-start justify-between gap-2 border-b border-border-hairline pb-2.5">
                   <div>
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-text-muted">
+                    <div className="font-numeric text-[10px] uppercase tracking-wider text-text-muted">
                       {granularity === "week"
                         ? "Cohort Week (Mon UTC)"
                         : "Cohort Day (UTC)"}
                     </div>
-                    <div className="font-numeric mt-0.5 text-base font-semibold text-text-primary">
+                    <div className="mt-0.5 font-numeric text-base font-bold text-accent-amber">
                       {inspectedCohort.cohortKey}
                     </div>
                   </div>
-                  <span className="font-numeric rounded border border-border-hairline bg-bg-surface px-2 py-0.5 text-xs font-medium text-text-primary">
+                  <span className="border border-border-strong bg-bg-recessed px-2 py-0.5 font-numeric text-xs font-semibold text-text-primary">
                     {formatCount(inspectedCohort.tokenCount)} tokens
                   </span>
                 </div>
 
-                <dl className="grid grid-cols-2 gap-2.5 text-xs">
-                  <div>
+                <BarricadeBar
+                  counts={inspectedCohort.outcomeCounts}
+                  size="sm"
+                  showLegend
+                />
+
+                <dl className="grid grid-cols-2 gap-px border border-border-hairline bg-border-hairline text-xs">
+                  <div className="bg-bg-surface p-2.5">
                     <dt className="text-text-muted">1d Survival</dt>
-                    <dd className="font-numeric mt-0.5 font-semibold text-text-primary">
+                    <dd className="mt-0.5 font-numeric font-semibold text-text-primary">
                       {formatPct(inspectedCohort.survival1d.ratePct)}{" "}
                       <span className="text-[10px] font-normal text-text-muted">
                         (n={inspectedCohort.survival1d.eligibleCount})
                       </span>
                     </dd>
                   </div>
-                  <div>
+                  <div className="bg-bg-surface p-2.5">
                     <dt className="text-text-muted">7d Survival</dt>
-                    <dd className="font-numeric mt-0.5 font-semibold text-text-primary">
+                    <dd className="mt-0.5 font-numeric font-semibold text-text-primary">
                       {formatPct(inspectedCohort.survival7d.ratePct)}{" "}
                       <span className="text-[10px] font-normal text-text-muted">
                         (n={inspectedCohort.survival7d.eligibleCount})
                       </span>
                     </dd>
                   </div>
-                  <div>
+                  <div className="bg-bg-surface p-2.5">
                     <dt className="text-text-muted">30d Survival</dt>
-                    <dd className="font-numeric mt-0.5 font-semibold text-text-primary">
+                    <dd className="mt-0.5 font-numeric font-semibold text-text-primary">
                       {formatPct(inspectedCohort.survival30d.ratePct)}{" "}
                       <span className="text-[10px] font-normal text-text-muted">
                         (n={inspectedCohort.survival30d.eligibleCount})
                       </span>
                     </dd>
                   </div>
-                  <div>
+                  <div className="bg-bg-surface p-2.5">
                     <dt className="text-text-muted">Median Score</dt>
-                    <dd className="font-numeric mt-0.5 font-semibold text-text-primary">
+                    <dd className="mt-0.5 font-numeric font-semibold text-text-primary">
                       {formatScore(inspectedCohort.medianScore)}
                       {inspectedCohort.medianScore !== null ? "/100" : ""}
                     </dd>
                   </div>
-                  <div>
+                  <div className="bg-bg-surface p-2.5">
                     <dt className="text-text-muted">Cohort Liquidity</dt>
-                    <dd className="font-numeric mt-0.5 font-medium text-text-secondary">
+                    <dd className="mt-0.5 font-numeric font-medium text-text-secondary">
                       {formatUsd(inspectedCohort.totalReserveUsd)}
                     </dd>
                   </div>
-                  <div>
+                  <div className="bg-bg-surface p-2.5">
                     <dt className="text-text-muted">24h Volume</dt>
-                    <dd className="font-numeric mt-0.5 font-medium text-text-secondary">
+                    <dd className="mt-0.5 font-numeric font-medium text-text-secondary">
                       {formatUsd(inspectedCohort.totalVolume24hUsd)}
                     </dd>
                   </div>
                 </dl>
-
-                <div className="space-y-1.5 border-t border-border-hairline pt-2.5">
-                  <div className="font-mono text-[10px] uppercase tracking-wider text-text-muted">
-                    Outcome Breakdown
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5 text-xs">
-                    {OUTCOME_KEYS.map((k) => (
-                      <div
-                        key={k}
-                        className="flex items-center justify-between rounded border border-border-hairline bg-bg-surface px-2 py-1"
-                      >
-                        <span className="text-text-secondary">
-                          {OUTCOME_CLASS_META[k].label}
-                        </span>
-                        <span className="font-numeric font-medium text-text-primary">
-                          {formatCount(inspectedCohort.outcomeCounts[k])}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
               </div>
             ) : null}
 
@@ -553,7 +581,7 @@ export function CohortSurvivalChart({
                   href={`/api/og/cohort/${inspectedCohort.cohortKey}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-border-strong bg-bg-surface px-3 py-1.5 text-xs font-medium text-text-primary transition-colors hover:border-status-surviving/60 hover:text-status-surviving"
+                  className="inline-flex w-full items-center justify-center gap-1.5 border border-accent-amber/80 bg-accent-amber-soft px-3 py-2 font-display text-xs font-bold uppercase tracking-[0.08em] text-accent-amber transition-colors hover:bg-accent-amber hover:text-bg-canvas"
                 >
                   <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Open Cohort Share Card (PNG)</span>

@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Database, Terminal } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Database,
+  GitBranch,
+  Terminal,
+} from "lucide-react";
+import { BarricadeBar } from "@/components/BarricadeBar";
 import { CohortSurvivalChart } from "@/components/CohortSurvivalChart";
 import { CoinGeckoAttribution } from "@/components/CoinGeckoAttribution";
 import {
@@ -10,6 +17,7 @@ import {
   formatPct,
   formatScore,
   formatUsd,
+  getSectorStatusStamp,
 } from "@/components/Formatters";
 import { OutcomeBadge } from "@/components/OutcomeBadge";
 import { ShareCardPreview } from "@/components/ShareCardPreview";
@@ -19,19 +27,29 @@ import { TokenRosterTable } from "@/components/TokenRosterTable";
 import { getLaunchpadPageData } from "@/lib/app-data";
 import {
   LAUNCHPAD_BY_SLUG,
-  OUTCOME_CLASS_META,
   isLaunchpadSlug,
-  type OutcomeClass,
+  type SurvivalHorizonStat,
 } from "@/lib/contracts";
 
 export const dynamic = "force-dynamic";
 
-const OUTCOME_KEYS: OutcomeClass[] = [
-  "thriving",
-  "surviving",
-  "zombie",
-  "dead",
-];
+const STAMP_CLASSES: Record<
+  ReturnType<typeof getSectorStatusStamp>["tone"],
+  string
+> = {
+  thriving:
+    "border-status-thriving/80 bg-status-thriving/12 text-status-thriving",
+  surviving:
+    "border-status-surviving/80 bg-status-surviving/12 text-status-surviving",
+  zombie: "border-status-zombie/80 bg-status-zombie/12 text-status-zombie",
+  dead: "border-status-dead/85 bg-status-dead/14 text-status-dead",
+  muted: "border-border-strong bg-bg-recessed text-text-muted",
+};
+
+function formatHorizonSub(stat: SurvivalHorizonStat): string {
+  if (stat.eligibleCount === 0) return "Sample too young";
+  return `${stat.survivedCount}/${stat.eligibleCount} alive (n=${stat.eligibleCount})`;
+}
 
 export async function generateMetadata({
   params,
@@ -41,22 +59,22 @@ export async function generateMetadata({
   const { slug } = await params;
   if (!isLaunchpadSlug(slug)) {
     return {
-      title: "Launchpad Not Found — Launchpad Survival",
+      title: "Sector Not Found",
     };
   }
   const lp = LAUNCHPAD_BY_SLUG[slug];
   const ogImage = `/api/og/launchpad/${slug}`;
   return {
-    title: `${lp.name} Survival Analysis — Launchpad Survival`,
-    description: `${lp.description} Track 1d, 7d, and 30d token survival rates, liquidity retention, and cohort outcomes powered by CoinGecko API.`,
+    title: `${lp.name} Sector Survival`,
+    description: `${lp.description} Track 1d, 7d, and 30d token survival rates, reserve retention, and cohort mortality powered by CoinGecko API.`,
     openGraph: {
-      title: `${lp.name} — Solana Launchpad Survival Index`,
+      title: `${lp.name} — Solana Launchpad Survival`,
       description: lp.description,
       images: [{ url: ogImage, width: 1200, height: 630 }],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${lp.name} — Solana Launchpad Survival Index`,
+      title: `${lp.name} — Solana Launchpad Survival`,
       description: lp.description,
       images: [ogImage],
     },
@@ -79,6 +97,7 @@ export default async function LaunchpadPage({
   }
 
   const { launchpad, summary } = data;
+  const stamp = getSectorStatusStamp(summary);
   const graduationTarget =
     launchpad.graduationDexId && isLaunchpadSlug(launchpad.graduationDexId)
       ? LAUNCHPAD_BY_SLUG[launchpad.graduationDexId]
@@ -87,266 +106,292 @@ export default async function LaunchpadPage({
     ? LAUNCHPAD_BY_SLUG[launchpad.parentLaunchpadSlug]
     : null;
 
+  const telemetryCells: Array<{
+    label: string;
+    value: string;
+    sub?: string;
+    tone?: "default" | "accent" | "thriving" | "dead";
+  }> = [
+    {
+      label: "Tokens Tracked",
+      value: formatCount(summary.totalTokens),
+      sub:
+        summary.totalTokens > 0
+          ? `${formatCount(summary.outcomeCounts.thriving + summary.outcomeCounts.surviving)} alive`
+          : "No synced pools",
+    },
+    {
+      label: "1d Survival",
+      value: formatPct(summary.survival1d.ratePct),
+      sub: formatHorizonSub(summary.survival1d),
+    },
+    {
+      label: "7d Survival",
+      value: formatPct(summary.survival7d.ratePct),
+      sub: formatHorizonSub(summary.survival7d),
+    },
+    {
+      label: "30d Survival",
+      value: formatPct(summary.survival30d.ratePct),
+      sub: formatHorizonSub(summary.survival30d),
+    },
+    {
+      label: "Median Score",
+      value:
+        summary.medianScore !== null
+          ? `${formatScore(summary.medianScore)}/100`
+          : "—",
+      sub: summary.medianOutcomeClass
+        ? `Median class: ${summary.medianOutcomeClass.toUpperCase()}`
+        : "Unclassified",
+      tone: "accent",
+    },
+    {
+      label: "Median Reserve",
+      value: formatUsd(summary.medianReserveUsd),
+      sub: "Pool USD depth",
+    },
+    {
+      label: "Median 24h Volume",
+      value: formatUsd(summary.medianVolume24hUsd),
+      sub: "24h pool turnover",
+    },
+    {
+      label: "$100k+ / $1M+ Share",
+      value: `${formatPct(summary.milestoneShare100kPct)} / ${formatPct(summary.milestoneShare1mPct)}`,
+      sub:
+        summary.milestoneShare10mPct !== null
+          ? `$10M+: ${formatPct(summary.milestoneShare10mPct)}`
+          : "Peak valuation share",
+    },
+    {
+      label: "Median Days to Death",
+      value: formatDays(summary.medianDaysToDeath),
+      sub:
+        summary.medianDaysToDeath !== null
+          ? "Dead pools w/ OHLCV"
+          : "Insufficient dead OHLCV",
+    },
+    {
+      label: "Graduation Rate",
+      value: formatPct(summary.graduationRatePct),
+      sub:
+        summary.graduationSampleCount > 0
+          ? `n=${summary.graduationSampleCount} reported`
+          : "Not reported on venue",
+    },
+  ];
+
   return (
     <div className="min-h-screen bg-bg-canvas text-text-primary">
       <SiteHeader
+        activeNav="launchpad"
+        activeLaunchpadSlug={slug}
+        solPriceUsd={data.solPriceUsd}
         asOfIso={data.asOfIso}
         tierReport={data.tierReport}
-        activeLaunchpadSlug={slug}
+        tokenDirectory={data.tokenDirectory}
       />
 
-      <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
-        {/* Breadcrumb */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>All Solana Launchpads</span>
-          </Link>
-          <CoinGeckoAttribution variant="inline" />
-        </div>
+      <main className="mx-auto max-w-[1400px] space-y-7 px-4 py-6 sm:px-6 lg:px-8">
+        {/* Breadcrumb Strip */}
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center justify-between gap-3 border-b border-border-hairline pb-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center gap-2 font-numeric">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-text-secondary transition-colors hover:text-accent-amber"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Sector Board</span>
+            </Link>
+            <span className="text-text-muted" aria-hidden="true">
+              /
+            </span>
+            <span className="text-text-primary">{launchpad.name}</span>
+          </div>
+          <CoinGeckoAttribution variant="compact" />
+        </nav>
 
-        {/* Launchpad Header */}
-        <section className="rounded-xl border border-border-hairline bg-bg-surface p-5 sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className="h-3 w-3 rounded-full"
-                  style={{ backgroundColor: launchpad.accentColor }}
-                />
-                <span className="rounded border border-border-hairline bg-bg-elevated px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-text-secondary">
-                  {launchpad.venueType === "graduated_amm"
-                    ? "Graduated AMM Venue"
-                    : "Bonding Curve Launchpad"}
-                </span>
-                {launchpad.mintSuffix ? (
-                  <span className="rounded border border-border-hairline bg-bg-elevated px-2 py-0.5 font-mono text-[10px] text-text-muted">
-                    Mint suffix: *{launchpad.mintSuffix}
-                  </span>
-                ) : null}
-              </div>
-
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-text-primary sm:text-3xl">
+        {/* Sector Command Banner */}
+        <section className="border border-border-strong bg-bg-surface">
+          <div className="flex flex-col gap-3 border-b border-border-hairline bg-bg-elevated px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-display text-2xl font-bold uppercase tracking-[0.04em] text-text-primary sm:text-3xl">
                 {launchpad.name}
               </h1>
+              <span className="border border-border-strong bg-bg-recessed px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-[0.09em] text-accent-amber">
+                {launchpad.venueType === "graduated_amm"
+                  ? "GRADUATED AMM"
+                  : "BONDING CURVE"}
+              </span>
+              {launchpad.mintSuffix ? (
+                <span className="border border-border-hairline bg-bg-recessed px-2 py-0.5 font-numeric text-[11px] text-text-secondary">
+                  *{launchpad.mintSuffix}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <span
+                className={`inline-flex items-center border px-2.5 py-1 font-display text-xs font-bold uppercase tracking-[0.1em] ${STAMP_CLASSES[stamp.tone]}`}
+              >
+                {stamp.label}
+              </span>
+              <OutcomeBadge
+                outcomeClass={summary.medianOutcomeClass}
+                score={summary.medianScore}
+                size="md"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-5 px-4 py-4 sm:px-6 sm:py-5">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <p className="max-w-3xl text-sm leading-relaxed text-text-secondary">
                 {launchpad.description}
               </p>
 
-              {/* Graduation relationship links */}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {graduationTarget ? (
                   <Link
                     href={`/launchpad/${graduationTarget.slug}`}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-status-thriving/30 bg-status-thriving/10 px-3 py-1 text-xs font-medium text-status-thriving transition-colors hover:bg-status-thriving/20"
+                    className="inline-flex items-center gap-2 border border-status-thriving/70 bg-status-thriving/12 px-3 py-1.5 font-display text-xs font-semibold uppercase tracking-[0.08em] text-status-thriving transition-colors hover:bg-status-thriving/22"
                   >
-                    <span>Graduates to {graduationTarget.name}</span>
+                    <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {launchpad.shortName} &harr; {graduationTarget.shortName}
+                    </span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 ) : launchpad.graduationDexId ? (
-                  <span className="inline-flex items-center rounded-md border border-border-hairline bg-bg-elevated px-3 py-1 font-mono text-xs text-text-secondary">
-                    Graduation AMM: {launchpad.graduationDexId}
+                  <span className="inline-flex items-center gap-2 border border-border-strong bg-bg-recessed px-3 py-1.5 font-numeric text-xs text-text-secondary">
+                    <GitBranch className="h-3.5 w-3.5 text-accent-amber" aria-hidden="true" />
+                    <span>Graduates to {launchpad.graduationDexId}</span>
                   </span>
                 ) : null}
 
                 {parentLaunchpad ? (
                   <Link
                     href={`/launchpad/${parentLaunchpad.slug}`}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-status-surviving/30 bg-status-surviving/10 px-3 py-1 text-xs font-medium text-status-surviving transition-colors hover:bg-status-surviving/20"
+                    className="inline-flex items-center gap-2 border border-status-surviving/70 bg-status-surviving/12 px-3 py-1.5 font-display text-xs font-semibold uppercase tracking-[0.08em] text-status-surviving transition-colors hover:bg-status-surviving/22"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Origin Launchpad: {parentLaunchpad.name}</span>
+                    <span>
+                      {parentLaunchpad.shortName} &harr; {launchpad.shortName}
+                    </span>
                   </Link>
                 ) : null}
               </div>
             </div>
 
-            <div className="shrink-0 rounded-lg border border-border-hairline bg-bg-elevated/60 px-4 py-3">
-              <div className="font-mono text-[10px] uppercase tracking-wider text-text-muted">
-                Venue Median Outcome
-              </div>
-              <div className="mt-1.5">
-                <OutcomeBadge
-                  outcome={summary.medianOutcomeClass}
-                  score={summary.medianScore}
-                  size="md"
-                />
-              </div>
-            </div>
+            <BarricadeBar
+              counts={summary.outcomeCounts}
+              size="lg"
+              showLegend
+              animated
+            />
           </div>
+
+          {/* Crisp Hairline Telemetry Strip */}
+          <dl className="grid grid-cols-2 gap-px border-t border-border-hairline bg-border-hairline sm:grid-cols-5">
+            {telemetryCells.map((cell) => (
+              <div key={cell.label} className="min-w-0 bg-bg-surface px-4 py-3">
+                <dt className="font-numeric text-[10px] uppercase tracking-wider text-text-muted">
+                  {cell.label}
+                </dt>
+                <dd
+                  className={`mt-1 font-numeric text-base font-semibold sm:text-lg ${
+                    cell.tone === "accent"
+                      ? "text-accent-amber"
+                      : "text-text-primary"
+                  }`}
+                >
+                  {cell.value}
+                </dd>
+                {cell.sub ? (
+                  <dd className="mt-0.5 font-numeric text-[11px] leading-snug text-text-secondary">
+                    {cell.sub}
+                  </dd>
+                ) : null}
+              </div>
+            ))}
+          </dl>
         </section>
 
-        {/* Empty state if 0 tokens */}
+        {/* Empty State if 0 tokens synced */}
         {summary.totalTokens === 0 ? (
-          <div className="rounded-xl border border-status-surviving/30 bg-bg-surface p-5">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-status-surviving">
+          <section className="border border-status-surviving/70 bg-bg-surface p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1.5">
+                <h2 className="flex items-center gap-2 font-display text-lg font-bold uppercase tracking-[0.04em] text-status-surviving">
                   <Database className="h-4 w-4" aria-hidden="true" />
                   <span>No Pools Synced for {launchpad.shortName}</span>
-                </div>
+                </h2>
                 <p className="text-sm text-text-secondary">
-                  Run <code className="font-mono text-text-primary">bun run sync</code>{" "}
-                  to fetch live {launchpad.name} pools from CoinGecko /
-                  GeckoTerminal.
+                  Run{" "}
+                  <code className="font-numeric text-text-primary">
+                    bun run sync
+                  </code>{" "}
+                  to fetch live {launchpad.name} pools from CoinGecko and
+                  GeckoTerminal into local SQLite.
                 </p>
               </div>
-              <div className="inline-flex items-center gap-2 rounded-md border border-border-strong bg-bg-canvas px-3 py-2 font-mono text-xs text-status-thriving">
+              <div className="inline-flex items-center gap-2 border border-border-strong bg-bg-recessed px-3.5 py-2 font-numeric text-xs text-status-thriving">
                 <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>bun run sync</span>
               </div>
             </div>
-          </div>
+          </section>
         ) : null}
 
-        {/* KPI Grid */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-          <MiniStat label="Tracked" value={formatCount(summary.totalTokens)} />
-          <MiniStat
-            label="1d Survival"
-            value={formatPct(summary.survival1d.ratePct)}
-            sub={
-              summary.survival1d.eligibleCount === 0
-                ? "Sample too young"
-                : `n=${summary.survival1d.eligibleCount}`
-            }
-          />
-          <MiniStat
-            label="7d Survival"
-            value={formatPct(summary.survival7d.ratePct)}
-            sub={
-              summary.survival7d.eligibleCount === 0
-                ? "Sample too young"
-                : `n=${summary.survival7d.eligibleCount}`
-            }
-          />
-          <MiniStat
-            label="30d Survival"
-            value={formatPct(summary.survival30d.ratePct)}
-            sub={
-              summary.survival30d.eligibleCount === 0
-                ? "Sample too young"
-                : `n=${summary.survival30d.eligibleCount}`
-            }
-          />
-          <MiniStat
-            label="Median Score"
-            value={
-              summary.medianScore !== null
-                ? `${formatScore(summary.medianScore)}/100`
-                : "—"
-            }
-          />
-          <MiniStat
-            label="Med Death Age"
-            value={formatDays(summary.medianDaysToDeath)}
-          />
-          <MiniStat
-            label="$100k+ / $1M+"
-            value={formatPct(summary.milestoneShare100kPct)}
-            sub={`$1M+: ${formatPct(summary.milestoneShare1mPct)}`}
-          />
-          <MiniStat
-            label="Grad Rate"
-            value={formatPct(summary.graduationRatePct)}
-            sub={
-              summary.graduationSampleCount > 0
-                ? `n=${summary.graduationSampleCount}`
-                : formatUsd(summary.medianReserveUsd)
-            }
-          />
-        </section>
-
-        {/* Outcome Breakdown Strip */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {OUTCOME_KEYS.map((key) => (
-            <div
-              key={key}
-              className="flex items-center justify-between rounded-lg border border-border-hairline bg-bg-surface px-4 py-3"
-            >
-              <span className="flex items-center gap-2 text-xs text-text-secondary">
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: OUTCOME_CLASS_META[key].colorHex }}
-                />
-                {OUTCOME_CLASS_META[key].label}
-              </span>
-              <span className="font-numeric text-base font-semibold text-text-primary">
-                {summary.totalTokens > 0
-                  ? formatCount(summary.outcomeCounts[key])
-                  : "—"}
-              </span>
-            </div>
-          ))}
-        </section>
-
-        {/* Launchpad Cohort Curves */}
+        {/* Cohort Survival Waves */}
         <section className="space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-xl font-bold uppercase tracking-[0.04em] text-text-primary">
+              Cohort Survival Waves
+            </h2>
+            <span className="font-numeric text-xs text-text-secondary">
+              Grouped by UTC pool creation cohort
+            </span>
+          </div>
           <CohortSurvivalChart
             weeklyCohorts={data.weeklyCohorts}
             dailyCohorts={data.dailyCohorts}
             lockedLaunchpadLabel={launchpad.name}
           />
-          <div className="flex justify-end">
-            <CoinGeckoAttribution variant="inline" />
-          </div>
         </section>
 
-        {/* Token Roster */}
+        {/* Token Triage Roster */}
         <section className="space-y-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="font-display text-xl font-semibold text-text-primary">
-                {launchpad.name} Token Roster
-              </h2>
-              <p className="mt-0.5 text-xs text-text-secondary">
-                Filter by outcome class or sort by score, pool liquidity, 24h
-                volume, or valuation. Click any row for full OHLCV and component
-                score breakdown.
-              </p>
-            </div>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-xl font-bold uppercase tracking-[0.04em] text-text-primary">
+              {launchpad.name} Token Triage Roster
+            </h2>
+            <span className="font-numeric text-xs text-text-secondary">
+              Select any token for full score autopsy &amp; OHLCV decay
+            </span>
           </div>
-          <TokenRosterTable tokens={data.tokens} />
+          <div>
+            <TokenRosterTable tokens={data.tokens} />
+            <CoinGeckoAttribution
+              variant="inline"
+              className="border-x border-b border-border-strong"
+            />
+          </div>
         </section>
 
-        {/* Dynamic OG Share Card Preview */}
+        {/* Live Sector Share Card Preview */}
         <ShareCardPreview
-          title={`${launchpad.name} Shareable Survival Card`}
+          title={`${launchpad.name} Survival Card`}
           subtitle="Live 1200×630 PNG generated directly from current SQLite cohort & survival figures."
           imagePath={`/api/og/launchpad/${slug}`}
         />
       </main>
 
       <SiteFooter />
-    </div>
-  );
-}
-
-function MiniStat({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-}) {
-  return (
-    <div className="rounded-lg border border-border-hairline bg-bg-surface px-3.5 py-3">
-      <div className="font-mono text-[10px] uppercase tracking-wider text-text-muted">
-        {label}
-      </div>
-      <div className="font-numeric mt-1 text-lg font-semibold text-text-primary">
-        {value}
-      </div>
-      {sub ? (
-        <div className="font-numeric mt-0.5 truncate text-[10px] text-text-secondary">
-          {sub}
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -17,11 +17,11 @@ const OUTCOME_KEYS: OutcomeClass[] = [
 ];
 
 const COMPONENT_COLORS: Record<string, string> = {
-  liquidity: "#38bdf8",
-  valuation: "#10b981",
-  volume: "#a78bfa",
-  drawdown: "#f59e0b",
-  holdersSecurity: "#22d3ee",
+  liquidity: "#4a90b8",
+  valuation: "#4aba6a",
+  volume: "#e8a828",
+  drawdown: "#d98a22",
+  holdersSecurity: "#8fb86c",
 };
 
 export function FormulaExplainer({ spec }: FormulaExplainerProps) {
@@ -33,61 +33,68 @@ export function FormulaExplainer({ spec }: FormulaExplainerProps) {
   return (
     <section
       id="methodology"
-      className="rounded-xl border border-border-hairline bg-bg-surface p-5 sm:p-6"
+      className="border border-border-strong bg-bg-surface"
     >
-      <div className="flex flex-col gap-2 border-b border-border-hairline pb-4 sm:flex-row sm:items-end sm:justify-between">
+      {/* Header Bar */}
+      <div className="flex flex-col gap-2 border-b border-border-strong bg-bg-elevated px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-status-surviving">
-            Transparent Methodology • v{spec.version}
-          </p>
-          <h2 className="font-display mt-1 text-xl font-semibold tracking-tight text-text-primary">
-            How Survival &amp; Composite Scores Are Computed
+          <h2 className="font-display text-xl font-bold uppercase tracking-[0.05em] text-text-primary">
+            Transparent Scoring Formula
           </h2>
+          <p className="mt-0.5 text-xs text-text-secondary">
+            Deterministic survival horizons and proportional 0–100 composite
+            scoring from verified pool and OHLCV snapshots.
+          </p>
         </div>
-        <div className="font-numeric rounded-md border border-border-hairline bg-bg-elevated px-3 py-1 text-xs text-text-secondary">
-          Scale: {spec.scale.min}–{spec.scale.max} pts
+        <div className="flex items-center gap-2 font-numeric text-xs">
+          <span className="border border-border-strong bg-bg-recessed px-2.5 py-1 text-accent-amber">
+            v{spec.version}
+          </span>
+          <span className="border border-border-strong bg-bg-recessed px-2.5 py-1 text-text-secondary">
+            Scale {spec.scale.min}–{spec.scale.max} pts
+          </span>
         </div>
       </div>
 
-      {/* Survival definition & Outcome thresholds */}
-      <div className="mt-5 grid gap-4 lg:grid-cols-2">
-        <div className="rounded-lg border border-border-hairline bg-bg-elevated/45 p-4">
-          <div className="font-mono text-[11px] uppercase tracking-wider text-text-muted">
+      {/* Survival definition & Re-weighting policy */}
+      <div className="grid divide-y divide-border-hairline border-b border-border-hairline lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+        <div className="p-4 sm:p-5">
+          <div className="font-numeric text-[11px] uppercase tracking-wider text-accent-amber">
             Survival Horizon Definition
           </div>
           <p className="mt-2 text-sm leading-relaxed text-text-primary">
             {spec.survivalDefinition.summary}
           </p>
-          <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-border-hairline pt-3 text-xs">
-            <div>
+          <dl className="mt-3 grid grid-cols-3 divide-x divide-border-hairline border border-border-hairline bg-bg-recessed text-xs">
+            <div className="p-2.5">
               <dt className="text-text-muted">Min Liquidity</dt>
-              <dd className="font-numeric mt-0.5 font-semibold text-text-primary">
+              <dd className="mt-0.5 font-numeric font-semibold text-text-primary">
                 {formatUsd(spec.survivalDefinition.minReserveUsd, {
                   compact: false,
                   decimals: 0,
                 })}
               </dd>
             </div>
-            <div>
+            <div className="p-2.5">
               <dt className="text-text-muted">Min 24h Vol</dt>
-              <dd className="font-numeric mt-0.5 font-semibold text-text-primary">
+              <dd className="mt-0.5 font-numeric font-semibold text-text-primary">
                 {formatUsd(spec.survivalDefinition.minVolume24hUsd, {
                   compact: false,
                   decimals: 0,
                 })}
               </dd>
             </div>
-            <div>
+            <div className="p-2.5">
               <dt className="text-text-muted">Min 24h Tx</dt>
-              <dd className="font-numeric mt-0.5 font-semibold text-text-primary">
+              <dd className="mt-0.5 font-numeric font-semibold text-text-primary">
                 {spec.survivalDefinition.minTx24h}
               </dd>
             </div>
           </dl>
         </div>
 
-        <div className="rounded-lg border border-border-hairline bg-bg-elevated/45 p-4">
-          <div className="font-mono text-[11px] uppercase tracking-wider text-text-muted">
+        <div className="p-4 sm:p-5">
+          <div className="font-numeric text-[11px] uppercase tracking-wider text-accent-amber">
             Proportional Re-Weighting Policy
           </div>
           <p className="mt-2 text-sm leading-relaxed text-text-secondary">
@@ -96,28 +103,28 @@ export function FormulaExplainer({ spec }: FormulaExplainerProps) {
         </div>
       </div>
 
-      {/* Component weight bar chart */}
-      <div className="mt-6">
+      {/* Component weights */}
+      <div className="border-b border-border-hairline p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-mono text-xs uppercase tracking-wider text-text-muted">
+          <h3 className="font-display text-sm font-bold uppercase tracking-[0.07em] text-text-primary">
             Composite Score Component Weights
           </h3>
           {totalBaseWeight > 0 ? (
-            <span className="font-numeric text-xs text-text-secondary">
+            <span className="font-numeric text-xs text-accent-amber">
               Total Base Weight: {Math.round(totalBaseWeight)}%
             </span>
           ) : null}
         </div>
 
         {spec.components.length === 0 ? (
-          <div className="mt-3 rounded-lg border border-dashed border-border-strong bg-bg-elevated/30 px-4 py-6 text-center text-xs text-text-secondary">
+          <div className="mt-3 border border-dashed border-border-strong bg-bg-recessed px-4 py-6 text-center text-xs text-text-secondary">
             Detailed component weight breakdown populates once the scoring engine
             spec is wired.
           </div>
         ) : (
           <div className="mt-3 space-y-4">
-            {/* Stacked 100% bar */}
-            <div className="flex h-3 w-full overflow-hidden rounded-full border border-border-hairline bg-bg-elevated">
+            {/* Segmented weight bar inside recessed trough */}
+            <div className="flex h-5 w-full items-stretch gap-1 border border-border-strong bg-bg-recessed p-1">
               {spec.components.map((comp) => {
                 const pct =
                   totalBaseWeight > 0
@@ -128,7 +135,7 @@ export function FormulaExplainer({ spec }: FormulaExplainerProps) {
                     key={comp.key}
                     style={{
                       width: `${pct}%`,
-                      backgroundColor: COMPONENT_COLORS[comp.key] ?? "#64748b",
+                      backgroundColor: COMPONENT_COLORS[comp.key] ?? "#828d79",
                     }}
                     title={`${comp.label}: ${comp.baseWeight}%`}
                   />
@@ -136,35 +143,35 @@ export function FormulaExplainer({ spec }: FormulaExplainerProps) {
               })}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-px border border-border-hairline bg-border-hairline sm:grid-cols-2 lg:grid-cols-5">
               {spec.components.map((comp) => (
-                <div
-                  key={comp.key}
-                  className="rounded-lg border border-border-hairline bg-bg-elevated/40 p-3.5"
-                >
+                <div key={comp.key} className="bg-bg-surface p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        className="h-2.5 w-2.5 shrink-0"
                         style={{
                           backgroundColor:
-                            COMPONENT_COLORS[comp.key] ?? "#64748b",
+                            COMPONENT_COLORS[comp.key] ?? "#828d79",
                         }}
+                        aria-hidden="true"
                       />
-                      <span className="text-sm font-medium text-text-primary">
+                      <span className="truncate text-xs font-semibold text-text-primary">
                         {comp.label}
                       </span>
                     </div>
-                    <span className="font-numeric rounded border border-border-hairline bg-bg-surface px-2 py-0.5 text-xs font-semibold text-text-primary">
+                    <span className="shrink-0 border border-border-strong bg-bg-recessed px-1.5 py-0.5 font-numeric text-xs font-bold text-accent-amber">
                       {comp.baseWeight}%
                     </span>
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-text-secondary">
                     {comp.description}
                   </p>
-                  <div className="mt-2 border-t border-border-hairline pt-2 font-mono text-[10px] text-text-muted">
-                    {comp.optional ? "Optional (re-weighted if absent)" : "Core metric"}{" "}
-                    • {comp.benchmarks}
+                  <div className="mt-2.5 border-t border-border-hairline pt-2 font-numeric text-[10px] text-text-muted">
+                    {comp.optional
+                      ? "Optional (re-weighted if absent)"
+                      : "Core metric"}{" "}
+                    · {comp.benchmarks}
                   </div>
                 </div>
               ))}
@@ -174,24 +181,22 @@ export function FormulaExplainer({ spec }: FormulaExplainerProps) {
       </div>
 
       {/* Outcome classification rules */}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-px bg-border-hairline sm:grid-cols-2 lg:grid-cols-4">
         {OUTCOME_KEYS.map((key) => {
           const meta = OUTCOME_CLASS_META[key];
           return (
-            <div
-              key={key}
-              className="rounded-lg border border-border-hairline bg-bg-elevated/35 p-3.5"
-            >
+            <div key={key} className="bg-bg-surface p-4">
               <div className="flex items-center gap-2">
                 <span
-                  className="h-2 w-2 rounded-full"
+                  className="h-2.5 w-2.5 shrink-0"
                   style={{ backgroundColor: meta.colorHex }}
+                  aria-hidden="true"
                 />
-                <span className="text-sm font-semibold text-text-primary">
+                <span className="font-display text-sm font-bold uppercase tracking-[0.06em] text-text-primary">
                   {meta.label}
                 </span>
               </div>
-              <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-text-secondary">
+              <p className="mt-1.5 font-numeric text-[11px] leading-relaxed text-text-secondary">
                 {spec.outcomeThresholds[key]}
               </p>
             </div>

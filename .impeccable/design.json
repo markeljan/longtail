@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T16:09:30.000Z",
+  "title": "Design System: Launchpad Survival",
+  "extensions": {
+    "colorMeta": {
+      "bunker-canvas": {
+        "role": "neutral",
+        "displayName": "Bunker Canvas",
+        "canonical": "#111410",
+        "tonalRamp": ["#0a0c09", "#111410", "#171c15", "#1f261c", "#2a3326", "#3b4635", "#687560", "#ece8dc"]
+      },
+      "tactical-surface": {
+        "role": "neutral",
+        "displayName": "Tactical Surface",
+        "canonical": "#171c15",
+        "tonalRamp": ["#0d100c", "#111410", "#171c15", "#1f261c", "#2a3326", "#44523e", "#828d79", "#ece8dc"]
+      },
+      "hazard-amber": {
+        "role": "primary",
+        "displayName": "Hazard Amber",
+        "canonical": "#e8a828",
+        "tonalRamp": ["#2a2414", "#4d380e", "#7a5713", "#ab7819", "#d6941f", "#e8a828", "#f2c45e", "#fae3a8"]
+      },
+      "status-thriving": {
+        "role": "semantic",
+        "displayName": "Status Thriving",
+        "canonical": "#4aba6a",
+        "tonalRamp": ["#112618", "#1a3d25", "#245734", "#327a48", "#3e9959", "#4aba6a", "#7cd293", "#c2ebd0"]
+      },
+      "status-surviving": {
+        "role": "semantic",
+        "displayName": "Status Surviving",
+        "canonical": "#4a90b8",
+        "tonalRamp": ["#10202b", "#183344", "#234a63", "#316585", "#3d7ca3", "#4a90b8", "#7db4d4", "#c3dfef"]
+      },
+      "status-zombie": {
+        "role": "semantic",
+        "displayName": "Status Zombie",
+        "canonical": "#d98a22",
+        "tonalRamp": ["#291c09", "#47300e", "#6e4914", "#996419", "#bd791d", "#d98a22", "#e8ae5e", "#f7dab0"]
+      },
+      "status-dead": {
+        "role": "semantic",
+        "displayName": "Status Dead",
+        "canonical": "#d13b30",
+        "tonalRamp": ["#2b100e", "#4a1915", "#70241e", "#992e26", "#ba352b", "#d13b30", "#e3746c", "#f5bdb9"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Command Display (Oswald)",
+        "purpose": "Page titles, wave overrun readouts, and tactical status stamps."
+      },
+      "headline": {
+        "displayName": "Section Headline (Oswald)",
+        "purpose": "Panel header bars and card titles."
+      },
+      "body": {
+        "displayName": "Editorial & UI Sans (Public Sans)",
+        "purpose": "Dispatch prose, methodology explanations, table labels, and controls."
+      },
+      "numeric": {
+        "displayName": "Tabular Telemetry (Martian Mono)",
+        "purpose": "USD metrics, survival percentages, 1-decimal scores, sector codes, and mint addresses."
+      }
+    },
+    "shadows": [
+      {
+        "name": "dropdown-elevated",
+        "value": "0 20px 40px rgba(0, 0, 0, 0.55)",
+        "purpose": "Floating GlobalTokenSearch results panel over bunker surfaces."
+      }
+    ],
+    "motion": [
+      {
+        "name": "barricade-reveal",
+        "value": "560ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Single authored clip-path sweep on primary BarricadeBar gauges (disabled under prefers-reduced-motion)."
+      }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "390px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" },
+      { "name": "desktop", "value": "1440px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Command Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast hazard-amber action button for active tabs and primary navigation.",
+      "html": "<button class=\"ds-btn-primary\">ALL 12 SECTORS</button>",
+      "css": ".ds-btn-primary { background: var(--color-accent-amber, #e8a828); color: var(--color-bg-canvas, #111410); border: 1px solid var(--color-accent-amber, #e8a828); border-radius: 0; padding: 8px 16px; font-family: Oswald, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: filter 150ms ease; } .ds-btn-primary:hover { filter: brightness(1.08); } .ds-btn-primary:focus-visible { outline: 2px solid #e8a828; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Bunker Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Recessed olive-iron control for utility actions such as Copy Markdown or Copy Mint.",
+      "html": "<button class=\"ds-btn-secondary\">COPY MARKDOWN</button>",
+      "css": ".ds-btn-secondary { background: var(--color-bg-recessed, #0d100c); color: var(--color-text-primary, #ece8dc); border: 1px solid var(--color-border-strong, #3b4635); border-radius: 0; padding: 6px 12px; font-family: 'Martian Mono', monospace; font-size: 11px; font-weight: 500; cursor: pointer; transition: border-color 150ms ease, color 150ms ease; } .ds-btn-secondary:hover { border-color: #e8a828; color: #e8a828; } .ds-btn-secondary:focus-visible { outline: 2px solid #e8a828; outline-offset: 2px; }"
+    },
+    {
+      "name": "Global Token Search Input",
+      "kind": "input",
+      "refersTo": "button-secondary",
+      "description": "Recessed tactical triage lookup input with `/` keyboard focus cue.",
+      "html": "<input class=\"ds-input-search\" type=\"text\" placeholder=\"Triage 183 tokens ( / )\" />",
+      "css": ".ds-input-search { background: var(--color-bg-recessed, #0d100c); color: var(--color-text-primary, #ece8dc); border: 1px solid var(--color-border-strong, #3b4635); border-radius: 0; padding: 7px 10px; font-family: 'Public Sans', sans-serif; font-size: 12px; caret-color: #e8a828; width: 240px; } .ds-input-search::placeholder { color: #828d79; } .ds-input-search:focus-visible { outline: 2px solid #e8a828; outline-offset: 2px; border-color: #e8a828; }"
+    },
+    {
+      "name": "Outcome Status Stamp",
+      "kind": "chip",
+      "refersTo": "stamp-thriving",
+      "description": "Full-border uppercase survival classification stamp paired with 1-decimal score.",
+      "html": "<div class=\"ds-stamp-row\"><span class=\"ds-stamp-thriving\">THRIVING</span><span class=\"ds-stamp-score\">94.7/100</span><span class=\"ds-stamp-dead\">DEAD</span></div>",
+      "css": ".ds-stamp-row { display: inline-flex; align-items: center; gap: 8px; } .ds-stamp-thriving { border: 1px solid rgba(74,186,106,0.8); background: rgba(74,186,106,0.12); color: #4aba6a; padding: 2px 8px; font-family: Oswald, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; } .ds-stamp-dead { border: 1px solid rgba(209,59,48,0.85); background: rgba(209,59,48,0.14); color: #d13b30; padding: 2px 8px; font-family: Oswald, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; } .ds-stamp-score { font-family: 'Martian Mono', monospace; font-size: 12px; font-weight: 600; color: #4aba6a; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Barricade Integrity Gauge",
+      "kind": "custom",
+      "refersTo": "panel-surface",
+      "description": "Signature segmented horizontal survival distribution meter inside a recessed bunker trough.",
+      "html": "<div class=\"ds-barricade\"><div class=\"ds-seg-t\" style=\"flex:8\"></div><div class=\"ds-seg-s\" style=\"flex:25\"></div><div class=\"ds-seg-z\" style=\"flex:74\"></div><div class=\"ds-seg-d\" style=\"flex:76\"></div></div>",
+      "css": ".ds-barricade { display: flex; gap: 3px; height: 22px; width: 320px; padding: 3px; background: #0d100c; border: 1px solid #3b4635; } .ds-seg-t { background: #4aba6a; } .ds-seg-s { background: #4a90b8; } .ds-seg-z { background: #d98a22; } .ds-seg-d { background: #d13b30; }"
+    },
+    {
+      "name": "Tactical Panel",
+      "kind": "card",
+      "refersTo": "panel-surface",
+      "description": "Rectilinear bunker surface with elevated header band and 1px iron seams.",
+      "html": "<div class=\"ds-panel\"><div class=\"ds-panel-head\">SECTOR SURVIVAL ROSTER</div><div class=\"ds-panel-body\">183 tracked Solana launches across 12 active sectors.</div></div>",
+      "css": ".ds-panel { background: #171c15; border: 1px solid #3b4635; color: #ece8dc; width: 320px; } .ds-panel-head { background: #1f261c; border-bottom: 1px solid #2a3326; padding: 10px 14px; font-family: Oswald, sans-serif; font-size: 14px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; } .ds-panel-body { padding: 12px 14px; font-family: 'Public Sans', sans-serif; font-size: 13px; color: #a7b19e; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Quarantine Command Survival Board",
+    "overview": "Launchpad Survival pairs the high-contrast tactical clarity of a zombie-apocalypse quarantine command board (The Last Stand HUD lineage) with empirical Solana onchain market journalism. Olive-black bunker surfaces, sharp 1px olive-iron panel seams, hazard-amber command bands, and quarantined semantic state inks make 1-, 7-, and 30-day cohort mortality immediately scannable for hackathon judges, crypto researchers, and Solana traders without sacrificing tabular density or editorial credibility.\n\nThe system explicitly rejects generic neon-slate crypto terminals, soft-shadowed SaaS card stacks, eyebrow/kicker noise above headings, and decorative glass blur. Color earns its presence only through structural command signals (hazard amber) and factual survival status (thriving green, surviving steel-blue, zombie ochre, dead crimson).",
+    "keyCharacteristics": [
+      "Sharp 0px rectilinear tactical panels separated by 1px olive-iron seams (#2a3326 / #3b4635) rather than drop shadows or rounded card nesting.",
+      "Signature 8px diagonal amber/olive .hazard-stripe header band and segmented BarricadeBar proportional outcome gauges.",
+      "Olive-tinted secondary text (#a7b19e / #828d79) on bunker surfaces—never cold neutral gray.",
+      "Strict three-voice typography separating condensed command headings (Oswald), workhorse UI prose (Public Sans), and tabular numeric telemetry (Martian Mono)."
+    ],
+    "rules": [
+      {
+        "name": "The Quarantined State Rule",
+        "body": "Outcome colors (#4aba6a, #4a90b8, #d98a22, #d13b30) only appear inside status stamps, BarricadeBar segments, chart series, and direct outcome numerals—never as background floods across data tables.",
+        "section": "colors"
+      },
+      {
+        "name": "The Single-Decimal Score Rule",
+        "body": "Composite scores always render to one decimal place (formatScore, e.g., 94.7 / 100, 14.6 / 100) so badge headers, OG cards, and component autopsy sums never disagree at class boundaries.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-Seam Depth Rule",
+        "body": "Hierarchy relies on four stepped olive-dark tonal planes (#0d100c recessed -> #111410 canvas -> #171c15 surface -> #1f261c header) bounded by crisp 1px iron seams (#2a3326 / #3b4635).",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use — for every null survival horizon or missing optional metric; never render 0% when eligibleCount === 0.",
+      "Do keep CoinGecko and GeckoTerminal attribution visible on every data page and every 1200x630 OG PNG share card.",
+      "Do use plain <a href=\"/api/og/...\" target=\"_blank\" rel=\"noopener noreferrer\"> for binary OG image routes so Next.js never fires ?_rsc= prefetches.",
+      "Do apply min-w-0 on grid/flex wrappers around long token names or API endpoint strings to preserve zero horizontal overflow at 390px."
+    ],
+    "donts": [
+      "Don't place kickers or eyebrows above headings—let the Oswald heading carry its own weight.",
+      "Don't nest bordered cards inside bordered cards or add one-sided left border bars onto rounded boxes.",
+      "Don't use gradient text, decorative glassmorphism, Unicode emoji icons, or cold neutral grays (slate-400/gray-500) on olive bunker surfaces.",
+      "Don't expose COINGECKO_API_KEY or direction-contract metadata in client components, comments, or rendered DOM."
+    ]
+  }
+}

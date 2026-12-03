@@ -1,21 +1,55 @@
 "use client";
 
-import { Check, Copy, ExternalLink, Image as ImageIcon } from "lucide-react";
-import { useState } from "react";
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Image as ImageIcon,
+  RefreshCw,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CoinGeckoAttribution } from "./CoinGeckoAttribution";
 
 interface ShareCardPreviewProps {
   title: string;
   subtitle: string;
   imagePath: string;
+  downloadFilename?: string;
+}
+
+function deriveDownloadFilename(imagePath: string, custom?: string): string {
+  if (custom) return custom;
+  const cleaned = imagePath.split("?")[0] ?? "";
+  const parts = cleaned.split("/").filter(Boolean);
+  const tail = parts.slice(-2).join("-") || "launchpad-survival-card";
+  return `${tail}.png`;
 }
 
 export function ShareCardPreview({
   title,
   subtitle,
   imagePath,
+  downloadFilename,
 }: ShareCardPreviewProps) {
   const [copied, setCopied] = useState(false);
-  const [imgError, setImgError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const timerRef = useRef<number | null>(null);
+
+  const resolvedFilename = deriveDownloadFilename(imagePath, downloadFilename);
+  const previewSrc =
+    reloadKey > 0
+      ? `${imagePath}${imagePath.includes("?") ? "&" : "?"}v=${reloadKey}`
+      : imagePath;
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
 
   async function handleCopyUrl() {
     try {
@@ -23,22 +57,30 @@ export function ShareCardPreview({
         typeof window !== "undefined" ? window.location.origin : "";
       await navigator.clipboard.writeText(`${origin}${imagePath}`);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+      timerRef.current = window.setTimeout(() => setCopied(false), 1800);
     } catch {
       setCopied(false);
     }
   }
 
+  function handleRetry() {
+    setReloadKey((prev) => prev + 1);
+  }
+
   return (
-    <section className="rounded-xl border border-border-hairline bg-bg-surface p-5">
-      <div className="flex flex-col gap-3 border-b border-border-hairline pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+    <section className="border border-border-strong bg-bg-surface">
+      {/* Header bar — heading leads without any eyebrow/kicker */}
+      <div className="flex flex-col gap-3 border-b border-border-strong bg-bg-elevated px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <ImageIcon
-              className="h-4 w-4 text-status-surviving"
+              className="h-4 w-4 shrink-0 text-accent-amber"
               aria-hidden="true"
             />
-            <h2 className="font-display text-base font-semibold text-text-primary">
+            <h2 className="font-display text-lg font-bold uppercase tracking-[0.03em] text-text-primary">
               {title}
             </h2>
           </div>
@@ -49,7 +91,7 @@ export function ShareCardPreview({
           <button
             type="button"
             onClick={handleCopyUrl}
-            className="inline-flex items-center gap-1.5 rounded-md border border-border-hairline bg-bg-elevated px-3 py-1.5 text-xs font-medium text-text-primary transition-colors hover:border-border-strong"
+            className="inline-flex items-center gap-1.5 border border-border-strong bg-bg-recessed px-3 py-1.5 font-numeric text-[11px] font-medium uppercase tracking-wider text-text-primary transition-colors hover:border-accent-amber hover:text-accent-amber"
           >
             {copied ? (
               <>
@@ -69,9 +111,18 @@ export function ShareCardPreview({
 
           <a
             href={imagePath}
+            download={resolvedFilename}
+            className="inline-flex items-center gap-1.5 border border-border-strong bg-bg-recessed px-3 py-1.5 font-numeric text-[11px] font-medium uppercase tracking-wider text-text-primary transition-colors hover:border-status-surviving hover:text-status-surviving"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Download PNG</span>
+          </a>
+
+          <a
+            href={imagePath}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-md border border-status-surviving/40 bg-status-surviving/15 px-3 py-1.5 text-xs font-medium text-text-primary transition-colors hover:bg-status-surviving/25"
+            className="inline-flex items-center gap-1.5 border border-accent-amber/75 bg-accent-amber-soft px-3 py-1.5 font-numeric text-[11px] font-semibold uppercase tracking-wider text-accent-amber transition-colors hover:bg-accent-amber hover:text-bg-canvas"
           >
             <span>Open PNG</span>
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -79,25 +130,98 @@ export function ShareCardPreview({
         </div>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-lg border border-border-strong bg-bg-canvas">
-        {imgError ? (
-          <div className="flex aspect-[1200/630] w-full items-center justify-center p-6 text-center text-xs text-text-muted">
-            Preview unavailable in offline render — open{" "}
-            <code className="mx-1 font-mono text-text-secondary">
-              {imagePath}
-            </code>{" "}
-            directly.
-          </div>
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={imagePath}
-            alt={title}
-            onError={() => setImgError(true)}
-            className="aspect-[1200/630] w-full object-cover"
-          />
-        )}
+      {/* Bunker preview frame */}
+      <div className="bg-bg-recessed p-3 sm:p-4">
+        <ShareCardFrame
+          key={previewSrc}
+          previewSrc={previewSrc}
+          imagePath={imagePath}
+          title={title}
+          onRetry={handleRetry}
+        />
+      </div>
+
+      {/* Attribution footer */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline bg-bg-recessed px-4 py-2.5 sm:px-5">
+        <CoinGeckoAttribution variant="compact" />
+        <span className="font-numeric text-[11px] uppercase tracking-wider text-text-muted">
+          1200×630 PNG · Live SQLite Snapshot
+        </span>
       </div>
     </section>
+  );
+}
+
+function ShareCardFrame({
+  previewSrc,
+  imagePath,
+  title,
+  onRetry,
+}: {
+  previewSrc: string;
+  imagePath: string;
+  title: string;
+  onRetry: () => void;
+}) {
+  const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
+
+  return (
+    <div className="relative aspect-[1200/630] w-full overflow-hidden border border-border-strong bg-bg-canvas">
+      {status === "loading" ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-bg-canvas px-6 text-center"
+        >
+          <span className="font-numeric text-xs uppercase tracking-wider text-text-secondary">
+            Rendering 1200×630 tactical PNG…
+          </span>
+        </div>
+      ) : null}
+
+      {status === "error" ? (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-bg-canvas px-6 text-center">
+          <div className="inline-flex items-center gap-2 font-display text-sm font-semibold uppercase tracking-wider text-status-zombie">
+            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+            <span>PNG Preview Failed to Load</span>
+          </div>
+          <p className="max-w-md text-xs leading-relaxed text-text-secondary">
+            Could not render{" "}
+            <code className="font-mono text-text-primary">{imagePath}</code> in
+            this frame. Open the route directly or retry after confirming the
+            local SQLite snapshot is synced.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={onRetry}
+              className="inline-flex items-center gap-1.5 border border-border-strong bg-bg-elevated px-3 py-1.5 font-numeric text-[11px] font-medium uppercase tracking-wider text-text-primary transition-colors hover:border-accent-amber hover:text-accent-amber"
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Retry Preview</span>
+            </button>
+            <a
+              href={imagePath}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 border border-accent-amber/75 bg-accent-amber-soft px-3 py-1.5 font-numeric text-[11px] font-semibold uppercase tracking-wider text-accent-amber transition-colors hover:bg-accent-amber hover:text-bg-canvas"
+            >
+              <span>Open PNG</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={previewSrc}
+          alt={title}
+          width={1200}
+          height={630}
+          onLoad={() => setStatus("loaded")}
+          onError={() => setStatus("error")}
+          className="relative z-10 h-full w-full object-cover"
+        />
+      )}
+    </div>
   );
 }

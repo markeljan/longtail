@@ -1,5 +1,6 @@
 "use client";
 
+import { Activity } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { OhlcvCandle } from "@/lib/contracts";
 import {
@@ -29,56 +30,73 @@ export function TokenOhlcvChart({
   const [timeframe, setTimeframe] = useState<"day" | "hour">(
     hasDaily ? "day" : "hour",
   );
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
 
   const candles = useMemo(() => {
     const raw = timeframe === "day" ? dailyOhlcv : hourlyOhlcv;
     return [...raw].sort((a, b) => a.timestampSec - b.timestampSec);
   }, [timeframe, dailyOhlcv, hourlyOhlcv]);
 
+  const resolvedIdx =
+    activeIdx !== null && activeIdx >= 0 && activeIdx < candles.length
+      ? activeIdx
+      : candles.length > 0
+        ? candles.length - 1
+        : null;
+
   const activeCandle =
-    hoverIdx !== null && hoverIdx < candles.length
-      ? candles[hoverIdx]
-      : candles[candles.length - 1] ?? null;
+    resolvedIdx !== null ? candles[resolvedIdx] ?? null : null;
 
   if (!hasDaily && !hasHourly) {
     return (
-      <div className="rounded-xl border border-border-hairline bg-bg-surface p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-hairline pb-3">
-          <h2 className="font-display text-base font-semibold text-text-primary">
-            Price &amp; Volume History (OHLCV)
-          </h2>
-          <span className="font-mono text-[11px] text-text-muted">
-            No candles stored
+      <section className="border border-border-strong bg-bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-hairline bg-bg-elevated px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2">
+            <Activity
+              className="h-4 w-4 text-accent-amber"
+              aria-hidden="true"
+            />
+            <h2 className="font-display text-lg font-bold uppercase tracking-[0.04em] text-text-primary">
+              Price &amp; Volume Decay
+            </h2>
+          </div>
+          <span className="border border-border-strong bg-bg-recessed px-2.5 py-0.5 font-numeric text-[11px] uppercase text-text-muted">
+            0 Candles Synced
           </span>
         </div>
-        <div className="mt-4 rounded-lg border border-dashed border-border-strong bg-bg-elevated/30 px-4 py-10 text-center">
-          <p className="text-sm font-medium text-text-primary">
-            OHLCV candles not yet synced for this pool
+        <div className="bg-bg-recessed px-5 py-10 text-center">
+          <p className="text-sm font-semibold text-text-primary">
+            OHLCV candles have not been synced for this pool yet
           </p>
-          <p className="mt-1 text-xs text-text-secondary">
-            To avoid exceeding public rate limits, OHLCV history is synced for
-            priority pools or unlocked across deeper history with a CoinGecko
-            Analyst key.
+          <p className="mx-auto mt-1.5 max-w-xl text-xs leading-relaxed text-text-secondary">
+            To respect public rate limits, OHLCV history is prioritized for top
+            and featured pools or extended via a CoinGecko Analyst key. No
+            synthetic price curve is rendered.
           </p>
         </div>
-      </div>
+      </section>
     );
   }
 
   const width = 760;
-  const height = 290;
-  const padLeft = 64;
+  const height = 296;
+  const padLeft = 72;
   const padRight = 18;
-  const padTop = 20;
-  const priceH = 165;
-  const volTop = padTop + priceH + 18;
+  const padTop = 22;
+  const priceH = 166;
+  const volTop = padTop + priceH + 20;
   const volH = 54;
   const plotW = width - padLeft - padRight;
 
-  const minPrice = Math.min(...candles.map((c) => c.low));
+  const minCandleLow = Math.min(...candles.map((c) => c.low));
+  const maxCandleHigh = Math.max(...candles.map((c) => c.high));
+
+  const minPrice =
+    launchPriceUsd !== null && launchPriceUsd > 0
+      ? Math.min(minCandleLow, launchPriceUsd)
+      : minCandleLow;
   const maxPrice = Math.max(
-    ...candles.map((c) => c.high),
+    maxCandleHigh,
     peakPriceUsd ?? 0,
     launchPriceUsd ?? 0,
   );
@@ -88,15 +106,13 @@ export function TokenOhlcvChart({
   const priceToY = (p: number) =>
     padTop + priceH - ((p - minPrice) / priceSpan) * priceH;
 
+  const indexToX = (idx: number) =>
+    candles.length === 1
+      ? padLeft + plotW / 2
+      : padLeft + (idx / (candles.length - 1)) * plotW;
+
   const linePoints = candles
-    .map((c, idx) => {
-      const x =
-        candles.length === 1
-          ? padLeft + plotW / 2
-          : padLeft + (idx / (candles.length - 1)) * plotW;
-      const y = priceToY(c.close);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
+    .map((c, idx) => `${indexToX(idx).toFixed(1)},${priceToY(c.close).toFixed(1)}`)
     .join(" ");
 
   const areaPoints =
@@ -104,41 +120,82 @@ export function TokenOhlcvChart({
       ? `${padLeft},${padTop + priceH} ${linePoints} ${padLeft + plotW},${padTop + priceH}`
       : "";
 
+  // Find candle index closest to ATH peak for the peak marker dot
+  let athIdx = 0;
+  let athHigh = -Infinity;
+  candles.forEach((c, idx) => {
+    if (c.high > athHigh) {
+      athHigh = c.high;
+      athIdx = idx;
+    }
+  });
+  const athMarkerPrice =
+    peakPriceUsd !== null && peakPriceUsd >= athHigh ? peakPriceUsd : athHigh;
+
   const slotW = candles.length > 0 ? plotW / candles.length : plotW;
-  const volBarW = Math.max(2, Math.min(18, slotW * 0.7));
+  const volBarW = Math.max(2, Math.min(18, slotW * 0.72));
+
+  function handleKeyDown(event: React.KeyboardEvent<SVGSVGElement>) {
+    if (candles.length === 0) return;
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      setActiveIdx((prev) => {
+        const cur = prev ?? candles.length - 1;
+        return Math.max(0, cur - 1);
+      });
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      setActiveIdx((prev) => {
+        const cur = prev ?? candles.length - 1;
+        return Math.min(candles.length - 1, cur + 1);
+      });
+    }
+  }
 
   return (
-    <div className="rounded-xl border border-border-hairline bg-bg-surface p-4 sm:p-5">
-      <div className="flex flex-col gap-3 border-b border-border-hairline pb-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="border border-border-strong bg-bg-surface">
+      <div className="flex flex-col gap-3 border-b border-border-hairline bg-bg-elevated px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
-          <h2 className="font-display text-base font-semibold text-text-primary">
-            Price &amp; Volume History (OHLCV)
-          </h2>
+          <div className="flex items-center gap-2">
+            <Activity
+              className="h-4 w-4 text-accent-amber"
+              aria-hidden="true"
+            />
+            <h2 className="font-display text-lg font-bold uppercase tracking-[0.04em] text-text-primary">
+              Price &amp; Volume Decay
+            </h2>
+          </div>
           <p className="mt-0.5 text-xs text-text-secondary">
-            Real CoinGecko / GeckoTerminal pool candles ({candles.length}{" "}
-            {timeframe === "day" ? "daily" : "hourly"} bars).
+            Real CoinGecko / GeckoTerminal pool OHLCV ({candles.length}{" "}
+            {timeframe === "day" ? "daily" : "hourly"} candles). Hover or use
+            arrow keys to inspect bars.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {athDrawdownPct !== null ? (
-            <span className="font-numeric rounded border border-status-dead/30 bg-status-dead/10 px-2 py-0.5 text-xs font-medium text-status-dead">
-              ATH Drawdown: {formatPct(athDrawdownPct)}
+            <span className="border border-status-dead/75 bg-status-dead/12 px-2.5 py-1 font-numeric text-xs font-semibold text-status-dead">
+              ATH Drawdown {formatPct(athDrawdownPct)}
             </span>
           ) : null}
 
           {hasDaily && hasHourly ? (
-            <div className="inline-flex rounded-md border border-border-hairline bg-bg-elevated/60 p-0.5">
+            <div
+              className="inline-flex border border-border-strong bg-bg-recessed p-0.5"
+              role="group"
+              aria-label="OHLCV timeframe toggle"
+            >
               <button
                 type="button"
                 onClick={() => {
                   setTimeframe("day");
-                  setHoverIdx(null);
+                  setActiveIdx(null);
                 }}
-                className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                aria-pressed={timeframe === "day"}
+                className={`px-2.5 py-1 font-display text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
                   timeframe === "day"
-                    ? "bg-bg-surface text-text-primary"
-                    : "text-text-muted hover:text-text-primary"
+                    ? "bg-accent-amber text-bg-canvas"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
                 1D
@@ -147,29 +204,30 @@ export function TokenOhlcvChart({
                 type="button"
                 onClick={() => {
                   setTimeframe("hour");
-                  setHoverIdx(null);
+                  setActiveIdx(null);
                 }}
-                className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                aria-pressed={timeframe === "hour"}
+                className={`px-2.5 py-1 font-display text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
                   timeframe === "hour"
-                    ? "bg-bg-surface text-text-primary"
-                    : "text-text-muted hover:text-text-primary"
+                    ? "bg-accent-amber text-bg-canvas"
+                    : "text-text-secondary hover:text-text-primary"
                 }`}
               >
                 1H
               </button>
             </div>
           ) : (
-            <span className="rounded border border-border-hairline bg-bg-elevated px-2 py-0.5 font-mono text-[10px] uppercase text-text-muted">
+            <span className="border border-border-strong bg-bg-recessed px-2.5 py-1 font-numeric text-[11px] uppercase text-text-secondary">
               {timeframe === "day" ? "1D Candles" : "1H Candles"}
             </span>
           )}
         </div>
       </div>
 
-      {/* Inspected candle readout */}
+      {/* Candle Readout Strip */}
       {activeCandle ? (
-        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-md border border-border-hairline bg-bg-elevated/50 px-3 py-2 text-xs">
-          <span className="font-mono text-text-secondary">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-border-hairline bg-bg-recessed px-4 py-2 text-xs sm:px-6">
+          <span className="font-numeric font-semibold text-accent-amber">
             {formatDateUtc(
               new Date(activeCandle.timestampSec * 1000).toISOString(),
               { includeTime: timeframe === "hour" },
@@ -183,13 +241,13 @@ export function TokenOhlcvChart({
           </span>
           <span className="font-numeric text-text-muted">
             H{" "}
-            <strong className="text-text-primary">
+            <strong className="text-status-thriving">
               {formatPriceUsd(activeCandle.high)}
             </strong>
           </span>
           <span className="font-numeric text-text-muted">
             L{" "}
-            <strong className="text-text-primary">
+            <strong className="text-status-dead">
               {formatPriceUsd(activeCandle.low)}
             </strong>
           </span>
@@ -208,197 +266,231 @@ export function TokenOhlcvChart({
         </div>
       ) : null}
 
-      <div className="mt-3 w-full overflow-x-auto">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="h-auto w-full min-w-[540px] select-none"
-          role="img"
-          aria-label="Token OHLCV price and volume chart"
-        >
-          <defs>
-            <linearGradient id="priceAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
+      <div className="p-4 sm:p-5">
+        <div className="w-full overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="h-auto w-full min-w-[480px] select-none focus:outline-none"
+            role="img"
+            tabIndex={0}
+            aria-label="Token OHLCV price and volume decay chart"
+            onKeyDown={handleKeyDown}
+            onMouseLeave={() => setActiveIdx(null)}
+          >
+            {/* Olive-iron horizontal gridlines */}
+            {[0, 0.5, 1].map((t, i) => {
+              const p = minPrice + t * priceSpan;
+              const y = padTop + priceH - t * priceH;
+              return (
+                <g key={i}>
+                  <line
+                    x1={padLeft}
+                    x2={width - padRight}
+                    y1={y}
+                    y2={y}
+                    stroke="#2a3326"
+                    strokeDasharray={i === 0 ? undefined : "3 3"}
+                  />
+                  <text
+                    x={padLeft - 8}
+                    y={y + 3}
+                    textAnchor="end"
+                    className="fill-[#828d79] font-mono text-[9px]"
+                  >
+                    {formatPriceUsd(p)}
+                  </text>
+                </g>
+              );
+            })}
 
-          {/* Price gridlines */}
-          {[0, 0.5, 1].map((t, i) => {
-            const p = minPrice + t * priceSpan;
-            const y = padTop + priceH - t * priceH;
-            return (
-              <g key={i}>
+            {/* Launch price dashed reference line (#e8a828) */}
+            {launchPriceUsd !== null &&
+            launchPriceUsd >= minPrice &&
+            launchPriceUsd <= maxPrice ? (
+              <g>
                 <line
                   x1={padLeft}
                   x2={width - padRight}
-                  y1={y}
-                  y2={y}
-                  stroke="#1e2633"
-                  strokeDasharray="3 3"
+                  y1={priceToY(launchPriceUsd)}
+                  y2={priceToY(launchPriceUsd)}
+                  stroke="#e8a828"
+                  strokeWidth="1.2"
+                  strokeDasharray="5 4"
                 />
                 <text
-                  x={padLeft - 6}
-                  y={y + 3}
+                  x={width - padRight - 4}
+                  y={Math.max(padTop + 10, priceToY(launchPriceUsd) - 4)}
                   textAnchor="end"
-                  className="fill-[#64748b] font-mono text-[9px]"
+                  className="fill-[#e8a828] font-mono text-[9px]"
                 >
-                  {formatPriceUsd(p)}
+                  LAUNCH {formatPriceUsd(launchPriceUsd)}
                 </text>
               </g>
-            );
-          })}
+            ) : null}
 
-          {/* Launch price reference line */}
-          {launchPriceUsd !== null &&
-          launchPriceUsd >= minPrice &&
-          launchPriceUsd <= maxPrice ? (
-            <g>
-              <line
-                x1={padLeft}
-                x2={width - padRight}
-                y1={priceToY(launchPriceUsd)}
-                y2={priceToY(launchPriceUsd)}
-                stroke="#f59e0b"
-                strokeWidth="1"
-                strokeDasharray="4 4"
-              />
-              <text
-                x={width - padRight - 4}
-                y={priceToY(launchPriceUsd) - 4}
-                textAnchor="end"
-                className="fill-[#f59e0b] font-mono text-[9px]"
-              >
-                Launch {formatPriceUsd(launchPriceUsd)}
-              </text>
-            </g>
-          ) : null}
-
-          {/* Peak price reference line */}
-          {peakPriceUsd !== null &&
-          peakPriceUsd >= minPrice &&
-          peakPriceUsd <= maxPrice ? (
-            <g>
-              <line
-                x1={padLeft}
-                x2={width - padRight}
-                y1={priceToY(peakPriceUsd)}
-                y2={priceToY(peakPriceUsd)}
-                stroke="#10b981"
-                strokeWidth="1"
-                strokeDasharray="2 4"
-              />
-              <text
-                x={padLeft + 4}
-                y={priceToY(peakPriceUsd) + 11}
-                textAnchor="start"
-                className="fill-[#10b981] font-mono text-[9px]"
-              >
-                Peak {formatPriceUsd(peakPriceUsd)}
-              </text>
-            </g>
-          ) : null}
-
-          {areaPoints ? (
-            <polygon points={areaPoints} fill="url(#priceAreaGrad)" />
-          ) : null}
-          {linePoints ? (
-            <polyline
-              fill="none"
-              stroke="#38bdf8"
-              strokeWidth="2"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              points={linePoints}
-            />
-          ) : null}
-
-          {/* Volume bars */}
-          <line
-            x1={padLeft}
-            x2={width - padRight}
-            y1={volTop + volH}
-            y2={volTop + volH}
-            stroke="#1e2633"
-          />
-          {candles.map((c, idx) => {
-            const x =
-              candles.length === 1
-                ? padLeft + plotW / 2 - volBarW / 2
-                : padLeft + (idx / (candles.length - 1)) * plotW - volBarW / 2;
-            const barH = Math.max(1.5, (c.volumeUsd / maxVol) * volH);
-            const isUp = c.close >= c.open;
-            const isHovered = idx === hoverIdx;
-            return (
-              <g key={c.timestampSec}>
-                <rect
-                  x={Math.max(padLeft, Math.min(width - padRight - volBarW, x))}
-                  y={volTop + volH - barH}
-                  width={volBarW}
-                  height={barH}
-                  fill={isUp ? "#10b981" : "#f43f5e"}
-                  opacity={isHovered ? 0.95 : 0.45}
+            {/* ATH Peak reference line & marker (#4aba6a) */}
+            {peakPriceUsd !== null &&
+            peakPriceUsd >= minPrice &&
+            peakPriceUsd <= maxPrice ? (
+              <g>
+                <line
+                  x1={padLeft}
+                  x2={width - padRight}
+                  y1={priceToY(peakPriceUsd)}
+                  y2={priceToY(peakPriceUsd)}
+                  stroke="#4aba6a"
+                  strokeWidth="1"
+                  strokeDasharray="2 4"
                 />
-                <rect
-                  x={padLeft + idx * slotW}
-                  y={padTop}
-                  width={slotW}
-                  height={priceH + 18 + volH}
-                  fill="transparent"
-                  className="cursor-crosshair"
-                  onMouseEnter={() => setHoverIdx(idx)}
-                  onMouseLeave={() => setHoverIdx(null)}
+                <circle
+                  cx={indexToX(athIdx)}
+                  cy={priceToY(
+                    Math.min(maxPrice, Math.max(minPrice, athMarkerPrice)),
+                  )}
+                  r="4"
+                  fill="#4aba6a"
+                  stroke="#111410"
+                  strokeWidth="1.5"
+                />
+                <text
+                  x={padLeft + 4}
+                  y={priceToY(peakPriceUsd) + 11}
+                  textAnchor="start"
+                  className="fill-[#4aba6a] font-mono text-[9px]"
+                >
+                  ATH PEAK {formatPriceUsd(peakPriceUsd)}
+                </text>
+              </g>
+            ) : null}
+
+            {/* Subtle flat area fill + close price curve */}
+            {areaPoints ? (
+              <polygon points={areaPoints} fill="#4a90b8" fillOpacity="0.11" />
+            ) : null}
+            {linePoints ? (
+              <polyline
+                fill="none"
+                stroke="#4a90b8"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                points={linePoints}
+              />
+            ) : null}
+
+            {/* Volume axis baseline & bars */}
+            <line
+              x1={padLeft}
+              x2={width - padRight}
+              y1={volTop + volH}
+              y2={volTop + volH}
+              stroke="#2a3326"
+            />
+            {candles.map((c, idx) => {
+              const cx = indexToX(idx);
+              const barX = Math.max(
+                padLeft,
+                Math.min(width - padRight - volBarW, cx - volBarW / 2),
+              );
+              const barH = Math.max(1.5, (c.volumeUsd / maxVol) * volH);
+              const isUp = c.close >= c.open;
+              const isActive = idx === resolvedIdx;
+              return (
+                <g key={c.timestampSec}>
+                  <rect
+                    x={barX}
+                    y={volTop + volH - barH}
+                    width={volBarW}
+                    height={barH}
+                    fill={isUp ? "#4aba6a" : "#d13b30"}
+                    opacity={isActive ? 0.95 : 0.5}
+                  />
+                  <rect
+                    x={padLeft + idx * slotW}
+                    y={padTop}
+                    width={slotW}
+                    height={priceH + 20 + volH}
+                    fill="transparent"
+                    className="cursor-crosshair"
+                    onMouseEnter={() => setActiveIdx(idx)}
+                    onClick={() => setActiveIdx(idx)}
+                  />
+                </g>
+              );
+            })}
+
+            {/* Active candle crosshair + close dot */}
+            {resolvedIdx !== null && candles[resolvedIdx] ? (
+              <g pointerEvents="none">
+                <line
+                  x1={indexToX(resolvedIdx)}
+                  x2={indexToX(resolvedIdx)}
+                  y1={padTop}
+                  y2={volTop + volH}
+                  stroke="#a7b19e"
+                  strokeWidth="1"
+                  strokeDasharray="3 3"
+                />
+                <circle
+                  cx={indexToX(resolvedIdx)}
+                  cy={priceToY(candles[resolvedIdx].close)}
+                  r="4"
+                  fill="#e8a828"
+                  stroke="#111410"
+                  strokeWidth="1.5"
                 />
               </g>
-            );
-          })}
+            ) : null}
 
-          {/* Hover vertical crosshair */}
-          {hoverIdx !== null && candles[hoverIdx] ? (
-            <line
-              x1={
-                candles.length === 1
-                  ? padLeft + plotW / 2
-                  : padLeft + (hoverIdx / (candles.length - 1)) * plotW
-              }
-              x2={
-                candles.length === 1
-                  ? padLeft + plotW / 2
-                  : padLeft + (hoverIdx / (candles.length - 1)) * plotW
-              }
-              y1={padTop}
-              y2={volTop + volH}
-              stroke="#94a3b8"
-              strokeWidth="1"
-              strokeDasharray="3 3"
-              pointerEvents="none"
-            />
-          ) : null}
+            {/* X-axis start/end UTC timestamps */}
+            <text
+              x={padLeft}
+              y={height - 6}
+              textAnchor="start"
+              className="fill-[#828d79] font-mono text-[9px]"
+            >
+              {formatDateUtc(
+                new Date(candles[0].timestampSec * 1000).toISOString(),
+              )}
+            </text>
+            <text
+              x={width - padRight}
+              y={height - 6}
+              textAnchor="end"
+              className="fill-[#828d79] font-mono text-[9px]"
+            >
+              {formatDateUtc(
+                new Date(
+                  candles[candles.length - 1].timestampSec * 1000,
+                ).toISOString(),
+              )}
+            </text>
+          </svg>
+        </div>
 
-          {/* X-axis start/end dates */}
-          <text
-            x={padLeft}
-            y={height - 6}
-            textAnchor="start"
-            className="fill-[#64748b] font-mono text-[9px]"
-          >
-            {formatDateUtc(
-              new Date(candles[0].timestampSec * 1000).toISOString(),
-            )}
-          </text>
-          <text
-            x={width - padRight}
-            y={height - 6}
-            textAnchor="end"
-            className="fill-[#64748b] font-mono text-[9px]"
-          >
-            {formatDateUtc(
-              new Date(
-                candles[candles.length - 1].timestampSec * 1000,
-              ).toISOString(),
-            )}
-          </text>
-        </svg>
+        {/* Legend */}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline pt-2.5 font-numeric text-[11px] text-text-muted">
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="inline-flex items-center gap-1.5 text-text-secondary">
+              <span className="inline-block h-0.5 w-3 bg-status-surviving" />
+              <span>Close Price</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-accent-amber">
+              <span className="inline-block h-0.5 w-3 border-t border-dashed border-accent-amber" />
+              <span>Launch Ref</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-status-thriving">
+              <span className="inline-block h-2 w-2 bg-status-thriving" />
+              <span>ATH Peak / Up Vol</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-status-dead">
+              <span className="inline-block h-2 w-2 bg-status-dead" />
+              <span>Down Vol</span>
+            </span>
+          </div>
+          <span>UTC pool candle timestamps</span>
+        </div>
       </div>
-    </div>
+    </section>
   );
 }

@@ -8,6 +8,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { AnalystTierBanner } from "@/components/AnalystTierBanner";
+import { BarricadeBar } from "@/components/BarricadeBar";
 import { CohortSurvivalChart } from "@/components/CohortSurvivalChart";
 import { CoinGeckoAttribution } from "@/components/CoinGeckoAttribution";
 import {
@@ -15,13 +16,13 @@ import {
   formatDateUtc,
   formatDays,
   formatPct,
-  formatPriceUsd,
   formatScore,
   formatUsd,
 } from "@/components/Formatters";
 import { FormulaExplainer } from "@/components/FormulaExplainer";
 import { LeaderboardTable } from "@/components/LeaderboardTable";
 import { OutcomeBadge } from "@/components/OutcomeBadge";
+import { SectorComparePanel } from "@/components/SectorComparePanel";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { TokenAvatar } from "@/components/TokenAvatar";
@@ -29,229 +30,252 @@ import { WeeklyInsightCard } from "@/components/WeeklyInsightCard";
 import { getDashboardData } from "@/lib/app-data";
 import {
   INACTIVE_SOLANA_LAUNCHPADS,
-  OUTCOME_CLASS_META,
-  type OutcomeClass,
   type SurvivalHorizonStat,
   type TokenWithOutcome,
 } from "@/lib/contracts";
 
 export const dynamic = "force-dynamic";
 
-const OUTCOME_KEYS: OutcomeClass[] = [
-  "thriving",
-  "surviving",
-  "zombie",
-  "dead",
-];
-
 export default async function HomePage() {
   const data = await getDashboardData();
   const isEmpty = data.totalTokens === 0;
-  const latestCohortKey =
-    data.weeklyCohorts.length > 0
-      ? [...data.weeklyCohorts].sort((a, b) =>
-          a.cohortKey.localeCompare(b.cohortKey),
-        )[data.weeklyCohorts.length - 1]?.cohortKey ?? "latest"
-      : "latest";
+  const overrunCount =
+    data.overallOutcomeCounts.dead + data.overallOutcomeCounts.zombie;
+  const aliveCount =
+    data.overallOutcomeCounts.thriving + data.overallOutcomeCounts.surviving;
+  const overrunPct =
+    data.totalTokens > 0 ? (overrunCount / data.totalTokens) * 100 : null;
 
   return (
     <div className="min-h-screen bg-bg-canvas text-text-primary">
       <SiteHeader
-        asOfIso={data.asOfIso}
+        activeNav="dashboard"
+        tokenDirectory={data.tokenDirectory}
         solPriceUsd={data.solPriceUsd}
+        asOfIso={data.asOfIso}
         tierReport={data.tierReport}
       />
 
-      <main className="mx-auto max-w-7xl space-y-10 px-4 py-8 sm:px-6 sm:py-10">
-        {/* Hero Header */}
-        <section className="space-y-6">
-          <div className="flex flex-col gap-4 border-b border-border-hairline pb-6 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded border border-status-surviving/30 bg-status-surviving/10 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.18em] text-status-surviving">
-                  Solana Onchain Cohort Study
-                </span>
-                <span className="font-mono text-xs text-text-muted">
-                  1d / 7d / 30d Liquidity Mortality
-                </span>
+      <main className="mx-auto max-w-[1400px] space-y-10 px-4 py-6 sm:px-6 lg:px-8">
+        {/* Empty-DB bunker state before `bun run sync` */}
+        {isEmpty ? (
+          <section className="border border-accent-amber/70 bg-bg-surface">
+            <div className="flex items-center justify-between border-b border-border-strong bg-bg-elevated px-4 py-2.5 sm:px-5">
+              <div className="flex items-center gap-2 font-display text-sm font-bold uppercase tracking-[0.08em] text-accent-amber">
+                <Database className="h-4 w-4" aria-hidden="true" />
+                <span>Awaiting Initial Snapshot Sync</span>
               </div>
-              <h1 className="font-display text-3xl font-semibold tracking-tight text-text-primary sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
-                How Many Solana Launchpad Tokens Survive Past Launch Hype?
-              </h1>
-              <p className="text-sm leading-relaxed text-text-secondary sm:text-base">
-                Tracking real pool liquidity, trading flow, peak drawdown, and
-                survival horizons across Solana bonding curves and graduated
-                AMMs—computed strictly from live CoinGecko &amp; GeckoTerminal
-                snapshots with zero fabricated baselines.
-              </p>
+              <span className="font-numeric text-xs text-text-muted">
+                0 tokens indexed
+              </span>
             </div>
+            <div className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
+              <div className="space-y-1.5">
+                <h2 className="font-display text-xl font-bold uppercase tracking-[0.04em] text-text-primary">
+                  Local SQLite database has 0 synced tokens
+                </h2>
+                <p className="max-w-2xl text-sm leading-relaxed text-text-secondary">
+                  This board never displays mock or placeholder figures. Run the
+                  sync pipeline to ingest live Solana launchpad pools, OHLCV
+                  candles, and token metadata from CoinGecko and GeckoTerminal
+                  into local SQLite.
+                </p>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <a
-                href={`/api/og/cohort/${latestCohortKey}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-bg-surface px-3.5 py-2 text-xs font-medium text-text-primary transition-colors hover:border-status-surviving/60 hover:text-status-surviving"
-              >
-                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Shareable Latest Cohort Card</span>
-              </a>
-              <Link
-                href="#methodology"
-                className="inline-flex items-center gap-1.5 rounded-md border border-border-hairline bg-bg-elevated/60 px-3.5 py-2 text-xs font-medium text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
-              >
-                <span>Scoring Rules</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Empty state banner before `bun run sync` */}
-          {isEmpty ? (
-            <div className="rounded-xl border border-status-surviving/30 bg-bg-surface p-5 sm:p-6">
-              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-status-surviving">
-                    <Database className="h-4 w-4" aria-hidden="true" />
-                    <span>Awaiting Initial Snapshot Sync</span>
-                  </div>
-                  <h2 className="font-display text-lg font-semibold text-text-primary">
-                    Local SQLite database has 0 synced tokens
-                  </h2>
-                  <p className="max-w-2xl text-sm leading-relaxed text-text-secondary">
-                    This index never displays mock or placeholder numbers. Run
-                    the sync pipeline to ingest live Solana launchpad pools,
-                    OHLCV candles, and token metadata from CoinGecko and
-                    GeckoTerminal into local SQLite.
-                  </p>
+              <div className="shrink-0 border border-border-strong bg-bg-recessed px-4 py-3 font-numeric text-xs text-text-primary">
+                <div className="flex items-center gap-2 text-text-muted">
+                  <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Run in project root</span>
                 </div>
-
-                <div className="shrink-0 rounded-lg border border-border-strong bg-bg-canvas px-4 py-3 font-mono text-xs text-text-primary">
-                  <div className="flex items-center gap-2 text-text-muted">
-                    <Terminal className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Run in project root</span>
-                  </div>
-                  <code className="mt-1.5 block text-sm font-semibold text-status-thriving">
-                    bun run sync
-                  </code>
-                </div>
+                <code className="mt-1.5 block text-sm font-semibold text-status-thriving">
+                  bun run sync
+                </code>
               </div>
             </div>
-          ) : null}
+          </section>
+        ) : null}
 
-          {/* Hero KPI Strip */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <KpiCard
-              label="Tracked Tokens"
-              value={formatCount(data.totalTokens)}
-              sub={`${formatCount(data.activeLaunchpadCount)} active launchpads`}
-            />
-            <SurvivalKpiCard
-              label="1d Survival"
-              stat={data.overallSurvival1d}
-              horizon="1d"
-            />
-            <SurvivalKpiCard
-              label="7d Survival"
-              stat={data.overallSurvival7d}
-              horizon="7d"
-            />
-            <SurvivalKpiCard
-              label="30d Survival"
-              stat={data.overallSurvival30d}
-              horizon="30d"
-            />
-            <KpiCard
-              label="Median Score"
-              value={
-                data.overallMedianScore !== null
-                  ? `${formatScore(data.overallMedianScore)}/100`
-                  : "—"
-              }
-              sub={
-                isEmpty
-                  ? "No scored tokens yet"
-                  : "Composite survival & liquidity"
-              }
-            />
-            <KpiCard
-              label="SOL / As-Of"
-              value={formatPriceUsd(data.solPriceUsd)}
-              sub={
-                data.asOfIso
-                  ? formatDateUtc(data.asOfIso, { includeTime: true })
-                  : "Awaiting bun run sync"
-              }
-            />
-          </div>
+        {/* First Viewport: Barricade Integrity Wave Bar */}
+        <section
+          id="barricade-wave"
+          className="border border-border-strong bg-bg-surface"
+        >
+          <div className="grid divide-y divide-border-hairline lg:grid-cols-[280px_minmax(0,1fr)_340px] lg:divide-x lg:divide-y-0">
+            {/* Left: Monumental % OVERRUN */}
+            <div className="flex min-w-0 flex-col justify-between bg-bg-elevated/55 p-4 sm:p-5">
+              <div>
+                <h1 className="font-display text-4xl font-bold uppercase leading-[0.95] tracking-[-0.02em] text-status-dead sm:text-5xl">
+                  {formatPct(overrunPct)} OVERRUN
+                </h1>
+                <p className="mt-2.5 font-numeric text-xs text-text-primary">
+                  {formatCount(data.totalTokens)} Solana tokens ·{" "}
+                  {formatCount(data.activeLaunchpadCount)} sectors
+                </p>
+              </div>
 
-          {/* Overall Outcome Class Strip */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {OUTCOME_KEYS.map((key) => {
-              const meta = OUTCOME_CLASS_META[key];
-              const count = data.overallOutcomeCounts[key];
-              const sharePct =
-                data.totalTokens > 0
-                  ? (count / data.totalTokens) * 100
-                  : null;
-              return (
-                <div
-                  key={key}
-                  className="flex items-center justify-between rounded-lg border border-border-hairline bg-bg-surface px-4 py-3"
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline pt-2.5 font-numeric text-[11px] text-text-muted">
+                <span>Dead + Zombie share</span>
+                <span>
+                  {data.asOfIso
+                    ? formatDateUtc(data.asOfIso, { includeTime: true })
+                    : "Awaiting sync"}
+                </span>
+              </div>
+            </div>
+
+            {/* Center: Barricade Integrity Bar + Quick Command Links */}
+            <div className="flex min-w-0 flex-col justify-between p-4 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-display text-sm font-bold uppercase tracking-[0.08em] text-text-primary">
+                  Barricade Integrity Across Tracked Launches
+                </span>
+                <span className="font-numeric text-xs text-text-secondary">
+                  {isEmpty
+                    ? "—"
+                    : `${formatCount(aliveCount)} holding · ${formatCount(overrunCount)} fallen`}
+                </span>
+              </div>
+
+              <BarricadeBar
+                counts={data.overallOutcomeCounts}
+                size="lg"
+                showLegend
+                animated
+              />
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline pt-2.5 text-xs">
+                <div className="flex flex-wrap items-center gap-3 font-display uppercase tracking-[0.07em]">
+                  <Link
+                    href="#compare"
+                    className="inline-flex items-center gap-1 text-accent-amber hover:text-text-primary"
+                  >
+                    <span>Compare Sectors</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="#cohorts"
+                    className="text-text-secondary hover:text-text-primary"
+                  >
+                    Cohort Waves
+                  </Link>
+                  <Link
+                    href="#methodology"
+                    className="text-text-secondary hover:text-text-primary"
+                  >
+                    Formula
+                  </Link>
+                </div>
+
+                <a
+                  href="/api/og/cohort/latest"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 border border-border-strong bg-bg-recessed px-2.5 py-1 font-numeric text-[11px] text-text-primary transition-colors hover:border-accent-amber hover:text-accent-amber"
                 >
-                  <div>
-                    <div className="flex items-center gap-2 text-xs font-medium text-text-secondary">
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: meta.colorHex }}
-                      />
-                      <span>{meta.label}</span>
-                    </div>
-                    <div className="font-numeric mt-1 text-xl font-semibold text-text-primary">
-                      {data.totalTokens > 0 ? formatCount(count) : "—"}
-                    </div>
-                  </div>
-                  <div className="font-numeric text-right text-xs text-text-muted">
-                    {formatPct(sharePct)}
-                  </div>
+                  <Share2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Cohort OG PNG</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Right: Median Rating + Compact 1d / 7d / 30d Survival Strip */}
+            <div className="flex min-w-0 flex-col justify-between p-4 sm:p-5">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-numeric text-[11px] uppercase tracking-wider text-text-muted">
+                  Median Rating
+                </span>
+                <div className="font-numeric text-2xl font-bold text-text-primary sm:text-3xl">
+                  {data.overallMedianScore !== null ? (
+                    <>
+                      <span className="text-accent-amber">
+                        {formatScore(data.overallMedianScore)}
+                      </span>
+                      <span className="text-sm font-normal text-text-muted">
+                        {" "}
+                        / 100
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-text-muted">—</span>
+                  )}
                 </div>
-              );
-            })}
+              </div>
+
+              <div className="mt-3 grid grid-cols-3 divide-x divide-border-hairline border border-border-strong bg-bg-recessed">
+                <HorizonStripCell label="1d Surv" stat={data.overallSurvival1d} />
+                <HorizonStripCell label="7d Surv" stat={data.overallSurvival7d} />
+                <HorizonStripCell
+                  label="30d Surv"
+                  stat={data.overallSurvival30d}
+                />
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Main Launchpad Leaderboard */}
-        <section className="space-y-3">
+        {/* Primary 2-Column Command View: Leaderboard + Weekly Dispatch */}
+        <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_365px]">
+          <div id="leaderboard" className="min-w-0 space-y-3">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h2 className="font-display text-2xl font-bold uppercase tracking-[0.04em] text-text-primary">
+                  Sector Survival Leaderboard
+                </h2>
+                <p className="mt-0.5 text-xs text-text-secondary">
+                  Solana bonding curves and graduated AMMs ranked by 1d / 7d /
+                  30d survival odds, median score, and valuation milestones.
+                </p>
+              </div>
+            </div>
+
+            <LeaderboardTable rows={data.leaderboard} />
+
+            <CoinGeckoAttribution variant="inline" />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border border-border-hairline bg-bg-recessed px-3.5 py-2 text-[11px] text-text-muted">
+              <span>
+                Null horizons (<span className="font-numeric">—</span>) indicate
+                no synced pools on that venue have reached the horizon age yet.
+              </span>
+              <span>
+                Inactive venues returning 0 pools in live probes:{" "}
+                {INACTIVE_SOLANA_LAUNCHPADS.map((lp) => lp.name).join(", ")}.
+              </span>
+            </div>
+          </div>
+
+          <div className="min-w-0">
+            <WeeklyInsightCard note={data.weeklyNote} />
+          </div>
+        </section>
+
+        {/* Below the Fold: Head-to-Head Sector Compare */}
+        <SectorComparePanel rows={data.leaderboard} />
+
+        {/* Cohort Survival Waves */}
+        <section id="cohorts" className="space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="font-display text-xl font-semibold tracking-tight text-text-primary">
-                Launchpad Survival Leaderboard
+              <h2 className="font-display text-2xl font-bold uppercase tracking-[0.04em] text-text-primary">
+                Cohort Survival Waves
               </h2>
               <p className="mt-0.5 text-xs text-text-secondary">
-                Compare survival horizons, median scores, outcome splits, and
-                valuation milestones across Solana launchpad venues.
+                Launch mortality grouped by UTC creation week or day across all
+                indexed Solana launchpads.
               </p>
             </div>
-            <CoinGeckoAttribution variant="inline" />
+
+            <a
+              href="/api/og/cohort/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 border border-accent-amber/80 bg-accent-amber-soft px-3 py-1.5 font-display text-xs font-bold uppercase tracking-[0.08em] text-accent-amber transition-colors hover:bg-accent-amber hover:text-bg-canvas"
+            >
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Open Cohort OG Card (PNG)</span>
+            </a>
           </div>
 
-          <LeaderboardTable rows={data.leaderboard} />
-
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-text-muted">
-            <span>
-              Null survival rates (<span className="font-mono">—</span>) mean no
-              tracked pools on that venue have reached the horizon age yet
-              (sample too young).
-            </span>
-            <span>
-              Inactive venues returning 0 pools in live probes:{" "}
-              {INACTIVE_SOLANA_LAUNCHPADS.map((lp) => lp.name).join(", ")}.
-            </span>
-          </div>
-        </section>
-
-        {/* Cohort Survival Explorer */}
-        <section className="space-y-3">
           <CohortSurvivalChart
             weeklyCohorts={data.weeklyCohorts}
             dailyCohorts={data.dailyCohorts}
@@ -260,45 +284,49 @@ export default async function HomePage() {
               label: row.shortName,
             }))}
           />
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <CoinGeckoAttribution variant="inline" />
-            <a
-              href={`/api/og/cohort/${latestCohortKey}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-status-surviving hover:underline"
-            >
-              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Share latest cohort PNG ({latestCohortKey})</span>
-            </a>
-          </div>
+
+          <CoinGeckoAttribution variant="inline" />
         </section>
 
-        {/* Auto-Written Weekly Insight Note */}
-        <WeeklyInsightCard note={data.weeklyNote} />
+        {/* Specimen Extremes Strip */}
+        <section className="border border-border-strong bg-bg-surface">
+          <div className="flex flex-col gap-1 border-b border-border-strong bg-bg-elevated px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div>
+              <h2 className="font-display text-xl font-bold uppercase tracking-[0.05em] text-text-primary">
+                Specimen Extremes
+              </h2>
+              <p className="mt-0.5 text-xs text-text-secondary">
+                Highest-scoring active survivors contrasted against notable
+                fallen pools from current SQLite snapshots.
+              </p>
+            </div>
+            <span className="font-numeric text-xs text-text-muted">
+              Click any specimen for OHLCV &amp; score breakdown
+            </span>
+          </div>
 
-        {/* Notable Outcomes Spotlight */}
-        <section className="grid gap-5 lg:grid-cols-2">
-          <SpotlightColumn
-            title="Top Thriving Tokens"
-            subtitle="Highest composite survival scores with active liquidity & 24h trade flow"
-            emptyText="No thriving tokens indexed yet. Run `bun run sync` to populate."
-            tokens={data.topThrivingTokens}
-            variant="thriving"
-          />
-          <SpotlightColumn
-            title="Notable Dead Tokens"
-            subtitle="Collapsed liquidity or effectively untraded pools illustrating mortality speed"
-            emptyText="No dead tokens indexed yet. Run `bun run sync` to populate."
-            tokens={data.notableDeadTokens}
-            variant="dead"
-          />
+          <div className="grid divide-y divide-border-hairline lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+            <SpecimenColumn
+              title="Top Thriving Survivors"
+              subtitle="Sustained pool liquidity and active 24h trade flow"
+              emptyText="No thriving tokens indexed yet. Run `bun run sync` to populate."
+              tokens={data.topThrivingTokens}
+              variant="thriving"
+            />
+            <SpecimenColumn
+              title="Fallen & Dead Specimens"
+              subtitle="Peak-valuation launches that drained or stalled"
+              emptyText="No dead tokens indexed yet. Run `bun run sync` to populate."
+              tokens={data.notableDeadTokens}
+              variant="dead"
+            />
+          </div>
         </section>
 
         {/* Transparent Scoring Formula */}
         <FormulaExplainer spec={data.formulaSpec} />
 
-        {/* API Tier Capability Matrix */}
+        {/* Live vs. Analyst-Key Signal Scope */}
         <AnalystTierBanner tierReport={data.tierReport} />
       </main>
 
@@ -307,71 +335,45 @@ export default async function HomePage() {
   );
 }
 
-function KpiCard({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  value: string;
-  sub: string;
-}) {
-  return (
-    <div className="rounded-lg border border-border-hairline bg-bg-surface px-4 py-3.5">
-      <div className="font-mono text-[10px] uppercase tracking-wider text-text-muted">
-        {label}
-      </div>
-      <div className="font-numeric mt-1.5 text-xl font-semibold text-text-primary sm:text-2xl">
-        {value}
-      </div>
-      <div className="mt-1 truncate text-[11px] text-text-secondary">{sub}</div>
-    </div>
-  );
-}
-
-function SurvivalKpiCard({
+function HorizonStripCell({
   label,
   stat,
-  horizon,
 }: {
   label: string;
   stat: SurvivalHorizonStat;
-  horizon: string;
 }) {
   const unavailable = stat.ratePct === null;
+  const toneClass = unavailable
+    ? "text-text-muted"
+    : (stat.ratePct ?? 0) >= 50
+      ? "text-status-thriving"
+      : (stat.ratePct ?? 0) >= 25
+        ? "text-status-surviving"
+        : "text-status-zombie";
+
   return (
     <div
-      className="rounded-lg border border-border-hairline bg-bg-surface px-4 py-3.5"
+      className="px-2.5 py-2"
       title={
         unavailable
-          ? `Sample too young: 0 tokens have reached ${horizon} age`
-          : `${stat.survivedCount} of ${stat.eligibleCount} tokens alive at ${horizon}`
+          ? `Sample too young: 0 tokens eligible for ${label}`
+          : `${stat.survivedCount} of ${stat.eligibleCount} tokens alive`
       }
     >
-      <div className="font-mono text-[10px] uppercase tracking-wider text-text-muted">
+      <div className="font-numeric text-[10px] uppercase tracking-wider text-text-muted">
         {label}
       </div>
-      <div
-        className={`font-numeric mt-1.5 text-xl font-semibold sm:text-2xl ${
-          unavailable
-            ? "text-text-muted"
-            : (stat.ratePct ?? 0) >= 50
-              ? "text-status-thriving"
-              : "text-status-surviving"
-        }`}
-      >
+      <div className={`mt-0.5 font-numeric text-base font-bold ${toneClass}`}>
         {formatPct(stat.ratePct)}
       </div>
-      <div className="font-numeric mt-1 text-[11px] text-text-secondary">
-        {unavailable
-          ? "Sample too young (n=0)"
-          : `${formatCount(stat.survivedCount)}/${formatCount(stat.eligibleCount)} alive`}
+      <div className="font-numeric text-[10px] text-text-muted">
+        n={formatCount(stat.eligibleCount)}
       </div>
     </div>
   );
 }
 
-function SpotlightColumn({
+function SpecimenColumn({
   title,
   subtitle,
   emptyText,
@@ -385,67 +387,64 @@ function SpotlightColumn({
   variant: "thriving" | "dead";
 }) {
   return (
-    <div className="rounded-xl border border-border-hairline bg-bg-surface p-5">
-      <div className="flex items-start justify-between gap-2 border-b border-border-hairline pb-3.5">
-        <div>
-          <div className="flex items-center gap-2">
-            {variant === "thriving" ? (
-              <TrendingUp
-                className="h-4 w-4 text-status-thriving"
-                aria-hidden="true"
-              />
-            ) : (
-              <Skull
-                className="h-4 w-4 text-status-dead"
-                aria-hidden="true"
-              />
-            )}
-            <h2 className="font-display text-base font-semibold text-text-primary">
-              {title}
-            </h2>
-          </div>
-          <p className="mt-0.5 text-xs text-text-secondary">{subtitle}</p>
+    <div className="min-w-0">
+      <div className="flex items-center justify-between gap-2 border-b border-border-hairline bg-bg-recessed px-4 py-2.5 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2">
+          {variant === "thriving" ? (
+            <TrendingUp
+              className="h-4 w-4 shrink-0 text-status-thriving"
+              aria-hidden="true"
+            />
+          ) : (
+            <Skull className="h-4 w-4 shrink-0 text-status-dead" aria-hidden="true" />
+          )}
+          <h3 className="font-display text-sm font-bold uppercase tracking-[0.06em] text-text-primary">
+            {title}
+          </h3>
         </div>
+        <span className="hidden text-[11px] text-text-muted sm:inline">
+          {subtitle}
+        </span>
       </div>
 
       {tokens.length === 0 ? (
-        <div className="mt-4 rounded-lg border border-dashed border-border-strong bg-bg-elevated/30 px-4 py-8 text-center text-xs text-text-muted">
+        <div className="px-4 py-8 text-center text-xs text-text-muted sm:px-5">
           {emptyText}
         </div>
       ) : (
-        <div className="mt-3 divide-y divide-border-hairline">
+        <div className="divide-y divide-border-hairline">
           {tokens.map((t) => (
             <Link
               key={t.tokenAddress}
               href={`/token/${t.tokenAddress}`}
-              className="group flex items-center justify-between gap-3 py-3 transition-colors hover:bg-bg-elevated/30"
+              className="group flex min-w-0 items-center justify-between gap-2.5 px-4 py-3 transition-colors hover:bg-bg-elevated/60 sm:gap-3 sm:px-5"
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                 <TokenAvatar
                   symbol={t.symbol}
                   name={t.name}
                   imageUrl={t.imageUrl}
                   size="sm"
                 />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-text-primary group-hover:text-status-surviving">
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0 font-semibold text-text-primary transition-colors group-hover:text-accent-amber">
                       {t.symbol}
                     </span>
                     <span className="truncate text-xs text-text-muted">
                       {t.name}
                     </span>
                   </div>
-                  <div className="font-numeric mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-text-secondary">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 font-numeric text-[11px] text-text-secondary">
                     <span>{t.launchpadSlug}</span>
-                    <span>•</span>
+                    <span>·</span>
                     <span>Liq {formatUsd(t.reserveUsd)}</span>
-                    <span>•</span>
+                    <span>·</span>
                     <span>Vol {formatUsd(t.volume24hUsd)}</span>
                     {variant === "dead" &&
                     t.outcome.estimatedDaysToDeath !== null ? (
                       <>
-                        <span>•</span>
+                        <span>·</span>
                         <span>
                           Died ~{formatDays(t.outcome.estimatedDaysToDeath)}
                         </span>
