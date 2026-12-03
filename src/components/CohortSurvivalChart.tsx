@@ -225,7 +225,7 @@ export function CohortSurvivalChart({
           </p>
           <p className="mt-1 text-xs text-text-secondary">
             Cohort bars and survival curves populate directly from synced
-            Solana pool creation timestamps in SQLite.
+            Solana pool creation timestamps.
           </p>
         </div>
       ) : (

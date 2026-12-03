@@ -115,7 +115,7 @@ export function SiteHeader({
                 }`}
                 title={
                   asOfIso
-                    ? `Latest SQLite snapshot: ${formatDateUtc(asOfIso, { includeTime: true })}`
+                    ? `Latest synced snapshot: ${formatDateUtc(asOfIso, { includeTime: true })}`
                     : "No snapshot synced yet"
                 }
               >

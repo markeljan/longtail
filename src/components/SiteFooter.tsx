@@ -44,7 +44,7 @@ export function SiteFooter() {
 
         <div className="mt-6 border-t border-border-hairline pt-4 text-xs text-text-muted">
           Long Tail Hackathon entry (Analytics, Data &amp; Media track). All
-          figures are read from local SQLite snapshots ingested from live
+          figures are read from persisted database snapshots ingested from live
           CoinGecko and GeckoTerminal Solana responses—missing horizons and
           Analyst-key-gated fields are marked honestly and never fabricated.
         </div>

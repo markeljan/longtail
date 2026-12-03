@@ -18,7 +18,7 @@ export default function NotFound() {
           <div className="space-y-4 p-6">
             <p className="max-w-prose text-sm leading-relaxed text-text-secondary">
               The requested Solana launchpad sector or token mint is not present
-              in the local SQLite snapshot. Verify the launchpad slug or token
+              in the synced snapshot database. Verify the launchpad slug or token
               mint address, or run <code className="font-numeric text-accent-amber">bun run sync</code> to refresh snapshots.
             </p>
             <Link

@@ -336,7 +336,7 @@ export default async function LaunchpadPage({
                     bun run sync
                   </code>{" "}
                   to fetch live {launchpad.name} pools from CoinGecko and
-                  GeckoTerminal into local SQLite.
+                  GeckoTerminal into the snapshot database.
                 </p>
               </div>
               <div className="inline-flex items-center gap-2 border border-border-strong bg-bg-recessed px-3.5 py-2 font-numeric text-xs text-status-thriving">
@@ -386,7 +386,7 @@ export default async function LaunchpadPage({
         {/* Live Sector Share Card Preview */}
         <ShareCardPreview
           title={`${launchpad.name} Survival Card`}
-          subtitle="Live 1200×630 PNG generated directly from current SQLite cohort & survival figures."
+          subtitle="Live 1200×630 PNG generated directly from current synced cohort & survival figures."
           imagePath={`/api/og/launchpad/${slug}`}
         />
       </main>

@@ -13,7 +13,7 @@ web
 
 ## Product Purpose
 
-Launchpad Survival turns Solana onchain launchpad pool data from CoinGecko and GeckoTerminal into a live cohort mortality and token-outcome index. It measures 1-, 7-, and 30-day survival across every distinguishable Solana launchpad, grades individual tokens beyond simple liquidity pulls, and produces ready-to-share Open Graph cards and an auto-written weekly insight note. Success means a judge or analyst can verify the data, understand what the numbers mean in seconds, and share accurate charts and notes without fabricating or extrapolating missing figures.
+Launchpad Survival turns Solana onchain launchpad pool data from CoinGecko and GeckoTerminal into a playable *The Last Stand*-inspired barricade survival simulation (default `/` view) paired with an instant **`SIMULATION` ↔ `ANALYST MODE`** switcher (`?mode=analyst`) for deep cohort mortality and token-outcome analytics. Every defender and advancing hostile in the simulation maps 1-to-1 to a real synced Solana launchpad token, while Analyst Mode measures 1-, 7-, and 30-day survival across all 13 active Solana launchpads, grades individual tokens beyond simple liquidity pulls, and produces ready-to-share 1200×630 Open Graph cards and an auto-written weekly insight note.
 
 ## Positioning
 
@@ -21,9 +21,9 @@ Unlike token screeners that show only live winners or raw price feeds, Launchpad
 
 ## Operating Context
 
-- Evaluated from the live web app (`/`, `/launchpad/[slug]`, `/token/[address]`, `/api/og/launchpad/[slug]`, `/api/og/cohort/[cohort]`), local reproduction via `bun run sync` + `bun run dev`, and a 3-minute demo video.
-- Server-side CoinGecko/GeckoTerminal sync writes snapshots, OHLCV candles, and scored outcomes to local SQLite behind an async `StorageAdapter` (swappable to hosted Postgres for deployment) so page loads never refetch upstream APIs.
-- Currently operates on the keyless public tier (`api.geckoterminal.com/api/v2` + `api.coingecko.com/api/v3`); automatically upgrades to CoinGecko Analyst/Pro endpoints (`megafilter`, `top_holders`, `holders_chart`, `categories`) once `COINGECKO_API_KEY` is supplied in `.env`.
+- Evaluated from the live Vercel production deployment (`https://longtail-teal.vercel.app`) across `/`, `/?mode=analyst`, `/launchpad/[slug]`, `/token/[address]`, `/api/og/launchpad/[slug]`, and `/api/og/cohort/[cohort]`, local reproduction via `bun run sync` + `bun run dev`, and a 3-minute demo video.
+- Server-side CoinGecko/GeckoTerminal sync writes snapshots, OHLCV candles, and scored outcomes behind an async `StorageAdapter` (`src/lib/storage/index.ts`), automatically selecting Neon Postgres when `DATABASE_URL` is configured (production/Vercel + daily `/api/cron/sync`) and falling back to local SQLite (`node:sqlite`) locally so page loads never refetch upstream APIs.
+- Supports both keyless public mode (`api.geckoterminal.com/api/v2` + `api.coingecko.com/api/v3`) and CoinGecko Analyst/Pro mode (`COINGECKO_API_KEY` on `pro-api.coingecko.com/api/v3`), unlocking `megafilter` cohort age-window sweeps and `/top_holders` (Top-40 individual wallets).
 
 ## Capabilities and Constraints
 
@@ -31,7 +31,7 @@ Unlike token screeners that show only live winners or raw price feeds, Launchpad
 - **Mandatory CoinGecko attribution (hard rule):** Every data view and share card must visibly attribute CoinGecko / GeckoTerminal per `https://brand.coingecko.com/resources/attribution-guide`, without implying partnership or endorsement.
 - **Zero leaked secrets (hard rule):** `COINGECKO_API_KEY` stays server-side in gitignored `.env` only; `.env.example` contains variable names only.
 - **Meaningful Solana integration (hard rule):** Core dataset is Solana onchain (`network = solana`) launchpad pools, SPL mint/freeze authorities, graduation tracking, and Solscan/GeckoTerminal links.
-- **Open decisions / optional future work:** Read-only Solana wallet connect (to grade launchpad tokens a wallet bought or holds) is an optional stretch goal after core proof; hosted deployment target and Postgres swap are pending final submission; Analyst API key features remain honestly disclosed until the key is claimed and configured.
+- **Open decisions / optional future work:** Read-only Solana wallet connect (to grade launchpad tokens a wallet bought or holds) is an optional stretch goal; hosted Vercel production deployment + Neon Postgres (`longtail-db`) and CoinGecko Analyst API key sync are live (`https://longtail-teal.vercel.app`), while keyless public mode remains fully supported for local reproduction.
 
 ## Brand Commitments
 
@@ -40,10 +40,10 @@ Unlike token screeners that show only live winners or raw price feeds, Launchpad
 
 ## Evidence on Hand
 
-- Live synced local SQLite database (`data/launchpad-survival.db`, gitignored) populated from real Solana onchain endpoints (183 tokens across 12 active launchpads as of 2026-12-01).
+- Live synced Neon Postgres database (`longtail-db`) populated via the CoinGecko Analyst API key (267 tokens across all 13 active Solana launchpads, 80 enriched OHLCV pools, 74 tokens with Top-40 individual wallets unlocked) plus zero-config local SQLite support (`data/launchpad-survival.db`, gitignored).
 - 63 sanitized real CoinGecko/GeckoTerminal JSON fixtures and manifest in `fixtures/coingecko/`.
 - Verified API tier matrix in `docs/api-matrix.md`, scoring specification in `docs/METHODOLOGY.md`, and hackathon brief in `docs/BRIEF.md`.
-- **Absences that must not be fabricated:** No Analyst-tier `megafilter` exhaustive cohort sweeps, no Top-40 individual wallet tables, no historical holder-count curves, and no testimonials, user counts, or partnership claims.
+- **Absences that must not be fabricated:** No historical holder-count curves where unavailable, no fabricated survival baselines on unmatured horizons (`—`), and no testimonials, user counts, or partnership claims.
 
 ## Product Principles
 

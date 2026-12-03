@@ -147,7 +147,7 @@ function renderEmptyCohortPng(cohortParam: string) {
             }}
           >
             Run bun run sync to ingest live Solana launchpad cohorts from
-            CoinGecko &amp; GeckoTerminal into local SQLite.
+            CoinGecko &amp; GeckoTerminal.
           </div>
           <div
             style={{

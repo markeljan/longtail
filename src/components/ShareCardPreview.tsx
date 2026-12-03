@@ -112,6 +112,8 @@ export function ShareCardPreview({
           <a
             href={imagePath}
             download={resolvedFilename}
+            target="_blank"
+            rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 border border-border-strong bg-bg-recessed px-3 py-1.5 font-numeric text-[11px] font-medium uppercase tracking-wider text-text-primary transition-colors hover:border-status-surviving hover:text-status-surviving"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -145,7 +147,7 @@ export function ShareCardPreview({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline bg-bg-recessed px-4 py-2.5 sm:px-5">
         <CoinGeckoAttribution variant="compact" />
         <span className="font-numeric text-[11px] uppercase tracking-wider text-text-muted">
-          1200×630 PNG · Live SQLite Snapshot
+          1200×630 PNG · Live Synced Snapshot
         </span>
       </div>
     </section>
@@ -188,7 +190,7 @@ function ShareCardFrame({
             Could not render{" "}
             <code className="font-mono text-text-primary">{imagePath}</code> in
             this frame. Open the route directly or retry after confirming the
-            local SQLite snapshot is synced.
+            synced database snapshot is available.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button
