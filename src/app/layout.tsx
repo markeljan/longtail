@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Martian_Mono, Oswald, Public_Sans } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 const oswald = Oswald({
@@ -68,6 +69,7 @@ export default function RootLayout({
     >
       <body className="min-h-screen bg-bg-canvas text-text-primary antialiased overflow-x-clip">
         {children}
+        <Analytics />
       </body>
     </html>
   );
