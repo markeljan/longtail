@@ -30,9 +30,34 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { address } = await params;
   const data = await getTokenPageData(address);
   if (!data) return { title: "Token not found" };
+  const pageTitle = `$${data.trenchToken.symbol} · ${labels[data.trenchToken.verdict]}`;
+  const ogImage = `/api/og/launchpad/${data.launchpad.slug}`;
   return {
-    title: `$${data.trenchToken.symbol} · ${labels[data.trenchToken.verdict]}`,
+    title: pageTitle,
     description: data.trenchToken.verdictReason,
+    alternates: { canonical: `/token/${address}` },
+    openGraph: {
+      type: "article",
+      url: `/token/${address}`,
+      siteName: "Launchpad Survival",
+      title: `${pageTitle} — Launchpad Survival`,
+      description: data.trenchToken.verdictReason,
+      images: [
+        {
+          url: ogImage,
+          width: 1200,
+          height: 630,
+          type: "image/png",
+          alt: `${pageTitle} on ${data.launchpad.shortName}`,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${pageTitle} — Launchpad Survival`,
+      description: data.trenchToken.verdictReason,
+      images: [ogImage],
+    },
   };
 }
 

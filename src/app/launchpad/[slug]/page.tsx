@@ -24,12 +24,29 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description: lp.description,
+    alternates: { canonical: `/launchpad/${slug}` },
     openGraph: {
-      title,
+      type: "website",
+      url: `/launchpad/${slug}`,
+      siteName: "Launchpad Survival",
+      title: `${title} — Launchpad Survival`,
       description: lp.description,
-      images: [{ url: image, width: 1200, height: 630 }],
+      images: [
+        {
+          url: image,
+          width: 1200,
+          height: 630,
+          type: "image/png",
+          alt: `${lp.shortName} Solana Launchpad Trench Survival Card`,
+        },
+      ],
     },
-    twitter: { card: "summary_large_image", title, images: [image] },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} — Launchpad Survival`,
+      description: lp.description,
+      images: [image],
+    },
   };
 }
 

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Activity } from "lucide-react";
 import type { TokenDirectoryEntry } from "@/lib/contracts";
+import { BrandMark } from "./BrandMark";
 import { formatDateUtc, formatPriceUsd } from "./Formatters";
 import { GlobalTokenSearch } from "./GlobalTokenSearch";
 
@@ -21,7 +21,7 @@ export function SiteHeader({
           href="/"
           className="flex items-center gap-2.5 font-display text-xl font-bold tracking-wide"
         >
-          <Activity className="size-7 text-accent-amber" aria-hidden />
+          <BrandMark className="size-8 shrink-0" />
           LAUNCHPAD SURVIVAL
           <span className="bg-bg-elevated px-2 py-1 font-numeric text-xs text-accent-amber">
             SOLANA TRENCHES

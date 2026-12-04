@@ -21,7 +21,7 @@ Unlike token screeners that show only live winners or raw price feeds, Launchpad
 
 ## Operating Context
 
-- Evaluated from the live Vercel production deployment (`https://longtail-teal.vercel.app`) across `/`, `/?mode=analyst`, `/launchpad/[slug]`, `/token/[address]`, `/api/og/launchpad/[slug]`, and `/api/og/cohort/[cohort]`, local reproduction via `bun run sync` + `bun run dev`, and a 3-minute demo video.
+- Evaluated from the live Vercel production deployment (`https://dayinthetrenches.vercel.app`) across `/`, `/?mode=analyst`, `/launchpad/[slug]`, `/token/[address]`, `/api/og/launchpad/[slug]`, and `/api/og/cohort/[cohort]`, local reproduction via `bun run sync` + `bun run dev`, and a 3-minute demo video.
 - Server-side CoinGecko/GeckoTerminal sync writes snapshots, OHLCV candles, and scored outcomes behind an async `StorageAdapter` (`src/lib/storage/index.ts`), automatically selecting Neon Postgres when `DATABASE_URL` is configured (production/Vercel + daily `/api/cron/sync`) and falling back to local SQLite (`node:sqlite`) locally so page loads never refetch upstream APIs.
 - Supports both keyless public mode (`api.geckoterminal.com/api/v2` + `api.coingecko.com/api/v3`) and CoinGecko Analyst/Pro mode (`COINGECKO_API_KEY` on `pro-api.coingecko.com/api/v3`), unlocking `megafilter` cohort age-window sweeps and `/top_holders` (Top-40 individual wallets).
 
@@ -31,7 +31,7 @@ Unlike token screeners that show only live winners or raw price feeds, Launchpad
 - **Mandatory CoinGecko attribution (hard rule):** Every data view and share card must visibly attribute CoinGecko / GeckoTerminal per `https://brand.coingecko.com/resources/attribution-guide`, without implying partnership or endorsement.
 - **Zero leaked secrets (hard rule):** `COINGECKO_API_KEY` stays server-side in gitignored `.env` only; `.env.example` contains variable names only.
 - **Meaningful Solana integration (hard rule):** Core dataset is Solana onchain (`network = solana`) launchpad pools, SPL mint/freeze authorities, graduation tracking, and Solscan/GeckoTerminal links.
-- **Open decisions / optional future work:** Read-only Solana wallet connect (to grade launchpad tokens a wallet bought or holds) is an optional stretch goal; hosted Vercel production deployment + Neon Postgres (`longtail-db`) and CoinGecko Analyst API key sync are live (`https://longtail-teal.vercel.app`), while keyless public mode remains fully supported for local reproduction.
+- **Open decisions / optional future work:** Read-only Solana wallet connect (to grade launchpad tokens a wallet bought or holds) is an optional stretch goal; hosted Vercel production deployment + Neon Postgres (`longtail-db`) and CoinGecko Analyst API key sync are live (`https://dayinthetrenches.vercel.app`), while keyless public mode remains fully supported for local reproduction.
 
 ## Brand Commitments
 

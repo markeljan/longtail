@@ -279,7 +279,7 @@ export function TrenchShareCard({
           color: "#a7b19e",
         }}
       >
-        <span>Launchpad Survival</span>
+        <span>Launchpad Survival · dayinthetrenches.vercel.app</span>
         <span>Data by CoinGecko API &amp; GeckoTerminal · Solana Onchain</span>
       </div>
     </div>

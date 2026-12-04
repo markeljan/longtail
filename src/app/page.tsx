@@ -5,22 +5,42 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { getDashboardData } from "@/lib/app-data";
 
 export const dynamic = "force-dynamic";
-const title = "A Day in the Trenches";
 const description =
   "Replay Solana launches by UTC launch time and inspect the survivors, rugged pools and duplicate tickers in synced CoinGecko and GeckoTerminal snapshots.";
 export const metadata: Metadata = {
-  title,
+  title: {
+    absolute: "A Day in the Trenches — Solana Launchpad Survival Replay",
+  },
   description,
+  alternates: { canonical: "/" },
   openGraph: {
-    title,
+    type: "website",
+    url: "/",
+    siteName: "Launchpad Survival",
+    title: "A Day in the Trenches — Solana Launchpad Survival Replay",
     description,
-    images: [{ url: "/api/og/cohort/latest", width: 1200, height: 630 }],
+    images: [
+      {
+        url: "/api/og/cohort/latest",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "A Day in the Trenches — Live Solana Launchpad Survival Report Card",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
-    title,
+    title: "A Day in the Trenches — Solana Launchpad Survival Replay",
     description,
-    images: ["/api/og/cohort/latest"],
+    images: [
+      {
+        url: "/api/og/cohort/latest",
+        width: 1200,
+        height: 630,
+        alt: "A Day in the Trenches — Live Solana Launchpad Survival Report Card",
+      },
+    ],
   },
 };
 
