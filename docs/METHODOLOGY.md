@@ -223,6 +223,39 @@ Evaluated deterministically in this exact order:
 | **`surviving`** | Not dead or thriving, AND `score >= 45` AND `reserveUsd >= $5,000` AND `volume24hUsd >= $500` |
 | **`zombie`** | Alive (not dead), but fails one or more `surviving` thresholds |
 
+All outcome thresholds live in `OUTCOME_THRESHOLDS` ([`src/lib/contracts.ts`](../src/lib/contracts.ts)). `classifyOutcome` reads them, and the UI copy (outcome badges, the formula panel) is generated from them, so the stated numbers cannot drift from the classifier. `tests/scoring/thresholds.test.ts` fails if this table, the UI text and the constants disagree.
+
+Outcome class and score are computed at **sync time** and stored in `scored_outcomes`.
+
+### Trench Verdicts (`classifyTrenchTokens`)
+
+The five verdicts shown in the Day Replay and Trench Report are computed **when a page is read**, from the stored token fields and outcome. A change to these rules shows on the next page load; no data is rewritten. Thresholds live in `RUG_RULES` ([`src/lib/scoring/trench.ts`](../src/lib/scoring/trench.ts)), and the "How We Classify" copy (`VERDICT_META`) is generated from them.
+
+Evaluated in this order:
+
+1. **Crash check (every token):** `athDrawdownPct <= -80` OR `priceChange24hPct <= -75` → **`rug`** ("Crashed …% from ATH" / "Dumped …% in 24h").
+2. **`survivor`**: outcome class `thriving` or `surviving`, and the crash check did not fire.
+3. **`rug`** (non-survivors only), first match wins:
+   - drained: `reserveUsd < $500` AND (`volume24hUsd >= $500` OR `txTotal >= 20` OR `peakValuationUsd >= $15,000`)
+   - the crash check above
+   - thin: `reserveUsd < $2,500` AND `volume24hUsd >= $50,000`
+   - concentration: `top10HolderPct >= 60` OR `developerHoldingPct >= 15`
+4. **`copycat`**: shares a normalised ticker (2+ alphanumeric characters) with another tracked launch and is not the cluster's original (the surviving launch, else the earliest).
+5. **`dead`**: outcome class `dead`.
+6. **`zombie`**: everything else.
+
+#### Why a deep drawdown lands in `rug`
+
+Before 2026-12-05 survivor-class pools skipped the rug check entirely, so a pool could be 96% below its peak and still read "survivor". We apply the same crash thresholds the rug rule already used for every other token, and the same verdict:
+
+- **Consistent:** the rug definition shown to users was already "crashed 75%+ in 24h or 80%+ from ATH". Survivor-class pools were the only exemption. The drain and thin-pool signals cannot fire on a pool with survivor-level liquidity, and holder concentration is a "while the pool stalled" signal, so only the crash signal is applied to them.
+- **Real trading flow:** a survivor-class pool has at least `$5,000` liquidity and `$500` 24h volume by definition, which is the "real volume" the rug rule asks for.
+- **Not zombie or dead:** those verdicts mean thin liquidity and fading volume. A crashed pool usually still has deep liquidity and heavy volume (holders exiting), so calling it a zombie would misdescribe it. Its outcome class and score are kept as stored; only the verdict changes.
+
+Inputs are the stored API values: `athDrawdownPct` comes from synced daily OHLCV and the snapshot price (§3.4), and `priceChange24hPct` is GeckoTerminal's `price_change_percentage.h24` at the snapshot. A pool without OHLCV is judged on the 24h change alone.
+
+Example from the 2026-12-05 06:00 UTC sync: `$VIDA` (`13qp25B4TbLcFeYY1Rs27mug1fYKDmfCqkzfj9uwpump`) was stored `thriving` with score `89.6`, `$503.6K` liquidity, `athDrawdownPct = -83.84` and `priceChange24hPct = -87.92`. It is now `rug` ("Crashed -83.8% from ATH").
+
 ### 1d / 7d / 30d Survival Horizons & Honest `null` Handling
 
 Horizon survival flags are evaluated strictly against pool age (`ageDays`):
@@ -256,7 +289,7 @@ Using `maxObservedValuation = max(effectiveVal ?? 0, peakValuationUsd ?? 0)`:
 
 ## 6. Headline Top Survivor, "Too New to Call" & Data-Quality Warnings
 
-Survivor verdicts and every count are unchanged by this section. It only decides which single survivor the Trench Report, Day Summary, X recap and share cards name as **top survivor**, and which caveats a token page shows.
+This section does not change any verdict or count (the crash rule in §5 does). It only decides which single survivor the Trench Report, Day Summary, X recap and share cards name as **top survivor**, and which caveats a token page shows.
 
 ### Why
 

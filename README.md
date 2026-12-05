@@ -5,7 +5,7 @@
 Launchpad Survival turns live Solana launchpad pool data from CoinGecko and GeckoTerminal into one unified, watch-first experience on [`/`](src/app/page.tsx):
 
 - **Day Replay (Default Core View):** Watch real Solana token launches enter a *The Last Stand*-inspired trench barricade across a dynamic **24-hour UTC launch clock (`00:00 → 23:59 UTC`)** with a scrubbable hourly histogram bar. A lone Trench Lookout holds watch beside a glowing emerald **Safe Gate** as real launches emerge by their forensic onchain verdict:
-  - **Rugs** (crimson brutes — pools that drew real volume then drained or dumped `-75%+` / `-80% ATH`)
+  - **Rugs** (crimson brutes — pools that crashed `80%+` below their ATH or `75%+` in 24h, survivors included, or drew real volume and then drained; exact thresholds in [docs/METHODOLOGY.md](docs/METHODOLOGY.md) §5)
   - **Copycats** (flickering amber doppelgängers — duplicate-ticker clone swarms like `$SFC ×7`, `$MAPLE ×4`, `$BUFFETT ×3`)
   - **Dead & Zombies** (flatlined pools and stalled bonding curves)
   - **Survivors** (emerald flare runners carrying signal beacons safely through the Safe Gate)

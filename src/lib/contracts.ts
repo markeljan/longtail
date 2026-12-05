@@ -399,6 +399,40 @@ export interface TokenSnapshotPoint {
 
 export type OutcomeClass = "dead" | "zombie" | "surviving" | "thriving";
 
+/**
+ * Single source of truth for the outcome-class thresholds used by
+ * `classifyOutcome` (src/lib/scoring/formula.ts) and every piece of UI copy
+ * that states them. Change a number here and the classifier and the text move together.
+ */
+export const OUTCOME_THRESHOLDS = {
+  /** Snapshot liveness (`isAliveNow`). */
+  alive: { minReserveUsd: 1_000, minVolume24hUsd: 100, minTx24h: 3 },
+  /** Dead when reserve < minReserveUsd, OR (volume < minVolume24hUsd AND tx <= maxTx24h), OR score < minScore. */
+  dead: { minReserveUsd: 1_000, minVolume24hUsd: 100, maxTx24h: 2, minScore: 15 },
+  thriving: { minScore: 70, minReserveUsd: 25_000, minVolume24hUsd: 10_000 },
+  surviving: { minScore: 45, minReserveUsd: 5_000, minVolume24hUsd: 500 },
+} as const;
+
+/** "$1K", "$25K", "$500", "$2.5K" — compact USD for threshold copy. */
+export function formatThresholdUsd(value: number): string {
+  if (value >= 1_000_000) return `$${value / 1_000_000}M`;
+  if (value >= 1_000) return `$${value / 1_000}K`;
+  return `$${value}`;
+}
+
+const T = OUTCOME_THRESHOLDS;
+const usd = formatThresholdUsd;
+
+/** Plain-English threshold sentences generated from OUTCOME_THRESHOLDS. */
+export const OUTCOME_THRESHOLD_TEXT: Readonly<Record<OutcomeClass, string>> = {
+  thriving: `Not dead, score >= ${T.thriving.minScore}, liquidity >= ${usd(T.thriving.minReserveUsd)} and 24h volume >= ${usd(T.thriving.minVolume24hUsd)}.`,
+  surviving: `Not dead or thriving, score >= ${T.surviving.minScore}, liquidity >= ${usd(T.surviving.minReserveUsd)} and 24h volume >= ${usd(T.surviving.minVolume24hUsd)}.`,
+  zombie: `Not dead, but short of the surviving bar (score >= ${T.surviving.minScore}, liquidity >= ${usd(T.surviving.minReserveUsd)}, 24h volume >= ${usd(T.surviving.minVolume24hUsd)}).`,
+  dead: `Liquidity < ${usd(T.dead.minReserveUsd)}, OR 24h volume < ${usd(T.dead.minVolume24hUsd)} with <= ${T.dead.maxTx24h} trades, OR score < ${T.dead.minScore}.`,
+};
+
+export const ALIVE_DEFINITION_TEXT = `A token is alive at snapshot time if liquidity >= ${usd(T.alive.minReserveUsd)} AND (24h volume >= ${usd(T.alive.minVolume24hUsd)} OR 24h trades >= ${T.alive.minTx24h}).`;
+
 export interface OutcomeClassMeta {
   key: OutcomeClass;
   label: string;
@@ -413,7 +447,7 @@ export const OUTCOME_CLASS_META: Readonly<Record<OutcomeClass, OutcomeClassMeta>
     label: "Thriving",
     shortLabel: "Thriving",
     description:
-      "Strong liquidity depth, sustained trading volume, resilient valuation, and healthy onchain structure (score >= 70 with active liquidity & flow).",
+      `Strong liquidity depth and sustained trading. ${OUTCOME_THRESHOLD_TEXT.thriving}`,
     colorHex: "#4aba6a",
   },
   surviving: {
@@ -421,7 +455,7 @@ export const OUTCOME_CLASS_META: Readonly<Record<OutcomeClass, OutcomeClassMeta>
     label: "Surviving",
     shortLabel: "Surviving",
     description:
-      "Retains meaningful tradable liquidity and active organic volume beyond launch hype (score >= 45 with reserve >= $5,000 and 24h volume >= $500).",
+      `Meaningful tradable liquidity and volume beyond launch hype. ${OUTCOME_THRESHOLD_TEXT.surviving}`,
     colorHex: "#4a90b8",
   },
   zombie: {
@@ -429,7 +463,7 @@ export const OUTCOME_CLASS_META: Readonly<Record<OutcomeClass, OutcomeClassMeta>
     label: "Zombie",
     shortLabel: "Zombie",
     description:
-      "Pool still holds residual liquidity or trickle trades, but volume, participation, or valuation has severely decayed.",
+      `Residual liquidity or trickle trades. ${OUTCOME_THRESHOLD_TEXT.zombie}`,
     colorHex: "#d98a22",
   },
   dead: {
@@ -437,7 +471,7 @@ export const OUTCOME_CLASS_META: Readonly<Record<OutcomeClass, OutcomeClassMeta>
     label: "Dead",
     shortLabel: "Dead",
     description:
-      "Liquidity drained (< $1,000) or effectively untraded (< $100 24h volume with <= 2 trades) or collapsed near zero.",
+      `Drained, untraded or collapsed. ${OUTCOME_THRESHOLD_TEXT.dead}`,
     colorHex: "#d13b30",
   },
 };

@@ -1,5 +1,7 @@
 import {
   LAUNCHPAD_BY_SLUG,
+  OUTCOME_THRESHOLDS,
+  formatThresholdUsd,
   type LaunchpadSlug,
   type OutcomeClass,
   type TokenWithOutcome,
@@ -188,6 +190,36 @@ export interface TrenchDaySummary {
   xRecapText: string;
 }
 
+/**
+ * Rug thresholds used by `detectRugSignal` / `detectCrashSignal` and stated in
+ * VERDICT_META. Change a number here and the classifier and the copy move together.
+ */
+export const RUG_RULES = {
+  /** Crash: ATH drawdown at or below this percentage (applies to every token). */
+  athCrashPct: -80,
+  /** Crash: 24h price change at or below this percentage (applies to every token). */
+  dump24hPct: -75,
+  /** Drain: liquidity under this... */
+  drainedReserveUsd: 500,
+  /** ...after at least this 24h volume, */
+  drainMinVolume24hUsd: 500,
+  /** ...or this many 24h trades, */
+  drainMinTx24h: 20,
+  /** ...or a peak valuation of at least this. */
+  drainMinPeakValuationUsd: 15_000,
+  /** Thin pool: liquidity under this with at least thinMinVolume24hUsd of 24h volume. */
+  thinReserveUsd: 2_500,
+  thinMinVolume24hUsd: 50_000,
+  /** Concentration while stalled (non-survivors only). */
+  maxTop10HolderPct: 60,
+  maxDeveloperHoldingPct: 15,
+} as const;
+
+const OT = OUTCOME_THRESHOLDS;
+const R = RUG_RULES;
+const tusd = formatThresholdUsd;
+const crashText = `${Math.abs(R.athCrashPct)}%+ below its ATH or down ${Math.abs(R.dump24hPct)}%+ in 24h`;
+
 export const VERDICT_META: Record<
   TrenchVerdict,
   { label: string; shortLabel: string; description: string }
@@ -195,32 +227,28 @@ export const VERDICT_META: Record<
   survivor: {
     label: "Survivor",
     shortLabel: "SURVIVOR",
-    description:
-      "Held real liquidity depth, active traders, or graduated cleanly to an AMM (score >= 50).",
+    description: `Clears the surviving bar (score >= ${OT.surviving.minScore}, liquidity >= ${tusd(OT.surviving.minReserveUsd)}, 24h volume >= ${tusd(OT.surviving.minVolume24hUsd)}) and is not ${crashText}.`,
   },
   rug: {
     label: "Rugged",
     shortLabel: "RUG",
-    description:
-      "Attracted real trading flow then crashed >= 75% (or -80% from ATH) or drained below $500 liquidity.",
+    description: `${crashText.charAt(0).toUpperCase()}${crashText.slice(1)}, survivors included. Otherwise: liquidity under ${tusd(R.drainedReserveUsd)} after ${tusd(R.drainMinVolume24hUsd)}+ 24h volume, ${R.drainMinTx24h}+ trades or a ${tusd(R.drainMinPeakValuationUsd)}+ peak; under ${tusd(R.thinReserveUsd)} liquidity after ${tusd(R.thinMinVolume24hUsd)}+ volume; or creator >= ${R.maxDeveloperHoldingPct}% / top 10 wallets >= ${R.maxTop10HolderPct}%.`,
   },
   copycat: {
     label: "Copycat",
     shortLabel: "COPY",
     description:
-      "Duplicate ticker clone launched alongside an earlier or deeper-liquidity original.",
+      "Shares a ticker with another tracked launch and is not its original (the surviving launch, else the earliest). Survivors and rugs keep their own verdict.",
   },
   dead: {
     label: "Dead Pool",
     shortLabel: "DEAD",
-    description:
-      "Flatlined pool with depleted liquidity and minimal or zero remaining pulse (score < 25).",
+    description: `Not a survivor, rug or copycat, and liquidity < ${tusd(OT.dead.minReserveUsd)}, or 24h volume < ${tusd(OT.dead.minVolume24hUsd)} with <= ${OT.dead.maxTx24h} trades, or score < ${OT.dead.minScore}.`,
   },
   zombie: {
     label: "Zombie",
     shortLabel: "ZOMBIE",
-    description:
-      "Still technically onchain on a stalled curve with thin volume and fading traction (score 25–49).",
+    description: `Everything left: alive, but short of the surviving bar (score >= ${OT.surviving.minScore}, liquidity >= ${tusd(OT.surviving.minReserveUsd)}, 24h volume >= ${tusd(OT.surviving.minVolume24hUsd)}).`,
   },
 };
 
@@ -459,34 +487,68 @@ function parseUtcClock(
   };
 }
 
+function isSurvivorClass(t: TokenWithOutcome): boolean {
+  return (
+    t.outcome.outcomeClass === "thriving" ||
+    t.outcome.outcomeClass === "surviving"
+  );
+}
+
+/**
+ * Price-crash part of the rug rule. It applies to every token, survivors included:
+ * a pool 80%+ below its ATH, or down 75%+ in 24h, is not a survivor whatever its liquidity.
+ */
+export function detectCrashSignal(
+  t: Pick<TokenWithOutcome, "reserveUsd" | "volume24hUsd" | "priceChange24hPct"> & {
+    outcome: Pick<TokenWithOutcome["outcome"], "athDrawdownPct">;
+  },
+): { isRug: boolean; reason: string | null } {
+  const dd = t.outcome.athDrawdownPct;
+  const p24 = t.priceChange24hPct;
+
+  if (dd !== null && Number.isFinite(dd) && dd <= RUG_RULES.athCrashPct) {
+    return {
+      isRug: true,
+      reason: `Crashed ${round1(dd)}% from ATH (${fmtUsdCompact(t.reserveUsd)} liquidity left)`,
+    };
+  }
+
+  if (p24 !== null && Number.isFinite(p24) && p24 <= RUG_RULES.dump24hPct) {
+    return {
+      isRug: true,
+      reason: `Dumped ${round1(p24)}% in 24h (${fmtUsdCompact(t.volume24hUsd)} vol, ${fmtUsdCompact(t.reserveUsd)} liq)`,
+    };
+  }
+
+  return { isRug: false, reason: null };
+}
+
 function detectRugSignal(t: TokenWithOutcome): {
   isRug: boolean;
   reason: string | null;
 } {
-  if (
-    t.outcome.outcomeClass === "thriving" ||
-    t.outcome.outcomeClass === "surviving"
-  ) {
-    return { isRug: false, reason: null };
-  }
+  // Survivor-class pools have liquidity and volume by definition, so only the
+  // crash signal can apply to them.
+  if (isSurvivorClass(t)) return detectCrashSignal(t);
 
+  const r = RUG_RULES;
   const txTotal = t.txBuys24h + t.txSells24h;
-  const dd = t.outcome.athDrawdownPct;
-  const p24 = t.priceChange24hPct;
   const peakVal = t.outcome.peakValuationUsd ?? 0;
   const sec = t.securityAndHolders;
 
   if (
-    t.reserveUsd < 500 &&
-    (t.volume24hUsd >= 500 || txTotal >= 20 || peakVal >= 15_000)
+    t.reserveUsd < r.drainedReserveUsd &&
+    (t.volume24hUsd >= r.drainMinVolume24hUsd ||
+      txTotal >= r.drainMinTx24h ||
+      peakVal >= r.drainMinPeakValuationUsd)
   ) {
-    if (t.volume24hUsd >= 500) {
+    if (t.volume24hUsd >= r.drainMinVolume24hUsd) {
       return {
         isRug: true,
         reason: `Pool drained to ${fmtUsdCompact(t.reserveUsd)} after ${fmtUsdCompact(t.volume24hUsd)} 24h volume`,
       };
     }
-    if (peakVal >= 15_000) {
+    if (peakVal >= r.drainMinPeakValuationUsd) {
       return {
         isRug: true,
         reason: `Pool drained to ${fmtUsdCompact(t.reserveUsd)} after peaking at ${fmtUsdCompact(peakVal)}`,
@@ -498,21 +560,13 @@ function detectRugSignal(t: TokenWithOutcome): {
     };
   }
 
-  if (dd !== null && dd <= -80) {
-    return {
-      isRug: true,
-      reason: `Crashed ${round1(dd)}% from ATH (${fmtUsdCompact(t.reserveUsd)} liquidity left)`,
-    };
-  }
+  const crash = detectCrashSignal(t);
+  if (crash.isRug) return crash;
 
-  if (p24 !== null && p24 <= -75) {
-    return {
-      isRug: true,
-      reason: `Dumped ${round1(p24)}% in 24h (${fmtUsdCompact(t.volume24hUsd)} vol, ${fmtUsdCompact(t.reserveUsd)} liq)`,
-    };
-  }
-
-  if (t.reserveUsd < 2_500 && t.volume24hUsd >= 50_000) {
+  if (
+    t.reserveUsd < r.thinReserveUsd &&
+    t.volume24hUsd >= r.thinMinVolume24hUsd
+  ) {
     return {
       isRug: true,
       reason: `${fmtUsdCompact(t.volume24hUsd)} traded with only ${fmtUsdCompact(t.reserveUsd)} liquidity left`,
@@ -520,15 +574,15 @@ function detectRugSignal(t: TokenWithOutcome): {
   }
 
   if (
-    (sec?.top10HolderPct ?? 0) >= 60 ||
-    (sec?.developerHoldingPct ?? 0) >= 15
+    (sec?.top10HolderPct ?? 0) >= r.maxTop10HolderPct ||
+    (sec?.developerHoldingPct ?? 0) >= r.maxDeveloperHoldingPct
   ) {
     const top10 = sec?.top10HolderPct;
     const dev = sec?.developerHoldingPct;
     return {
       isRug: true,
       reason:
-        dev !== null && dev !== undefined && dev >= 15
+        dev !== null && dev !== undefined && dev >= r.maxDeveloperHoldingPct
           ? `Creator holds ${round1(dev)}% while pool stalled at ${fmtUsdCompact(t.reserveUsd)}`
           : `Top 10 wallets hold ${round1(top10 ?? 0)}% while pool stalled`,
     };
@@ -636,9 +690,9 @@ export function classifyTrenchTokens(
       clock.timestampMs >= windowStartMs &&
       clock.timestampMs <= refMs + 5 * 60 * 1000;
 
-    const isSurvivor =
-      t.outcome.outcomeClass === "thriving" ||
-      t.outcome.outcomeClass === "surviving";
+    const rugCheck = detectRugSignal(t);
+    // A crash overrides survivor class: see docs/METHODOLOGY.md §6.
+    const isSurvivor = isSurvivorClass(t) && !rugCheck.isRug;
     const isGraduated = Boolean(
       t.securityAndHolders?.graduationCompleted ||
         t.launchpadSlug === "pumpswap",
@@ -646,7 +700,6 @@ export function classifyTrenchTokens(
     const isDrained = t.reserveUsd < 500;
     const cluster = clusterInfoByAddress.get(t.tokenAddress) ?? null;
     const isCopycat = Boolean(cluster && !cluster.isOriginal);
-    const rugCheck = detectRugSignal(t);
     const txTotal24h = t.txBuys24h + t.txSells24h;
     const holdersCount = t.securityAndHolders?.holdersCount ?? null;
     const dailyCandleCount = options.dailyCandleCountByPool

@@ -1,7 +1,10 @@
-import type {
-  OutcomeClass,
-  ScoringFormulaSpec,
-  TokenPoolRecord,
+import {
+  ALIVE_DEFINITION_TEXT,
+  OUTCOME_THRESHOLDS,
+  OUTCOME_THRESHOLD_TEXT,
+  type OutcomeClass,
+  type ScoringFormulaSpec,
+  type TokenPoolRecord,
 } from "../contracts";
 
 /**
@@ -12,22 +15,12 @@ export const SCORING_FORMULA_SPEC: ScoringFormulaSpec = {
   version: "1.0.0",
   scale: { min: 0, max: 100 },
   survivalDefinition: {
-    minReserveUsd: 1000,
-    minVolume24hUsd: 100,
-    minTx24h: 3,
-    summary:
-      "A token is considered alive at snapshot time if pool reserve liquidity is >= $1,000 USD AND (24h volume is >= $100 USD OR 24h transactions are >= 3).",
+    minReserveUsd: OUTCOME_THRESHOLDS.alive.minReserveUsd,
+    minVolume24hUsd: OUTCOME_THRESHOLDS.alive.minVolume24hUsd,
+    minTx24h: OUTCOME_THRESHOLDS.alive.minTx24h,
+    summary: ALIVE_DEFINITION_TEXT,
   },
-  outcomeThresholds: {
-    thriving:
-      "Not dead, composite score >= 70, pool reserve >= $25,000, and 24h volume >= $10,000.",
-    surviving:
-      "Not dead or thriving, composite score >= 45, pool reserve >= $5,000, and 24h volume >= $500.",
-    zombie:
-      "Alive (not dead), but fails surviving composite score, liquidity, or 24h volume thresholds.",
-    dead:
-      "Pool reserve < $1,000 OR (24h volume < $100 AND 24h transactions <= 2) OR composite score < 15.",
-  },
+  outcomeThresholds: { ...OUTCOME_THRESHOLD_TEXT },
   reweightingPolicy:
     "When optional OHLCV history or token security/holder fields are absent, unavailable components receive subScore = null and effectiveWeight = 0, and remaining available components are re-normalized proportionally so effective weights sum to 100%. No missing metric is ever fabricated.",
   components: [
@@ -143,19 +136,29 @@ export function classifyOutcome(
   const volume = Number.isFinite(record.volume24hUsd) ? record.volume24hUsd : 0;
   const txTotal = getTotalTx24h(record);
 
+  const { dead, thriving, surviving } = OUTCOME_THRESHOLDS;
+
   if (
-    reserve < 1000 ||
-    (volume < 100 && txTotal <= 2) ||
-    score < 15
+    reserve < dead.minReserveUsd ||
+    (volume < dead.minVolume24hUsd && txTotal <= dead.maxTx24h) ||
+    score < dead.minScore
   ) {
     return "dead";
   }
 
-  if (score >= 70 && reserve >= 25_000 && volume >= 10_000) {
+  if (
+    score >= thriving.minScore &&
+    reserve >= thriving.minReserveUsd &&
+    volume >= thriving.minVolume24hUsd
+  ) {
     return "thriving";
   }
 
-  if (score >= 45 && reserve >= 5_000 && volume >= 500) {
+  if (
+    score >= surviving.minScore &&
+    reserve >= surviving.minReserveUsd &&
+    volume >= surviving.minVolume24hUsd
+  ) {
     return "surviving";
   }
 
