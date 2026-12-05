@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, Layers } from "lucide-react";
+import { AlertTriangle, ExternalLink, Layers } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { TokenOhlcvChart } from "@/components/TokenOhlcvChart";
@@ -16,6 +16,10 @@ import {
 } from "@/components/Formatters";
 import { getTokenPageData } from "@/lib/app-data";
 import type { TokenPageData } from "@/lib/contracts";
+import {
+  HEADLINE_SURVIVOR_RULES,
+  getHeadlineSurvivorBlockers,
+} from "@/lib/scoring/trench";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ address: string }> };
@@ -86,14 +90,19 @@ export default async function TokenDetailPage({ params }: Props) {
         </nav>
         <section className="bg-bg-surface p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-4">
-            <h1 className="break-all font-display text-5xl font-bold">
+            <h1 className="break-all font-display text-4xl font-bold sm:text-5xl">
               ${t.symbol}
             </h1>
             <VerdictBadge verdict={t.verdict} label={labels[t.verdict]} />
+            {t.tooNewToCall && (
+              <span className="inline-flex w-fit shrink-0 border border-current px-2 py-0.5 font-numeric text-xs font-semibold tracking-wide text-accent-amber">
+                TOO NEW TO CALL
+              </span>
+            )}
           </div>
           <p className="mt-4 max-w-prose text-lg">{t.verdictReason}</p>
-          <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-text-secondary">
-            <span className="break-all font-numeric">{address}</span>
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-secondary">
+            <span className="min-w-0 break-all font-numeric">{address}</span>
             <a
               href={`https://solscan.io/token/${address}`}
               target="_blank"
@@ -112,6 +121,7 @@ export default async function TokenDetailPage({ params }: Props) {
             </a>
           </div>
         </section>
+        <TokenCaveats data={data} />
         {cloneSiblings.length > 0 && (
           <section className="space-y-2">
             <h2 className="flex items-center gap-2 font-display text-2xl">
@@ -145,12 +155,12 @@ export default async function TokenDetailPage({ params }: Props) {
             ],
             [
               "Holders / Score",
-              `${formatCount(t.holdersCount)} / ${formatScore(t.score)}`,
+              `${formatCount(t.holdersCount)} / ${formatScore(t.score)}${t.tooNewToCall ? " (provisional)" : ""}`,
             ],
           ].map(([label, value]) => (
-            <div key={label} className="bg-bg-surface p-4">
+            <div key={label} className="min-w-0 bg-bg-surface p-4">
               <dt className="text-xs text-text-secondary">{label}</dt>
-              <dd className="mt-2 font-numeric text-sm">{value}</dd>
+              <dd className="mt-2 break-words font-numeric text-sm">{value}</dd>
             </div>
           ))}
         </dl>
@@ -167,6 +177,42 @@ export default async function TokenDetailPage({ params }: Props) {
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+function TokenCaveats({ data }: { data: TokenPageData }) {
+  const t = data.trenchToken;
+  const blockers = getHeadlineSurvivorBlockers(t);
+  if (!t.tooNewToCall && t.dataWarnings.length === 0) return null;
+  return (
+    <section
+      aria-label="Data caveats"
+      className="space-y-3 border border-accent-amber/60 bg-accent-amber-soft p-4 sm:p-5"
+    >
+      <h2 className="flex items-center gap-2 font-display text-xl">
+        <AlertTriangle className="size-5 shrink-0 text-accent-amber" />
+        Read with care
+      </h2>
+      <ul className="list-inside list-disc space-y-2 text-sm leading-relaxed marker:text-accent-amber">
+        {t.tooNewToCall && (
+          <li>
+            Too new to call: {t.tooNewReasons.join("; ")}. Its score is
+            provisional, and it is not eligible to be named top survivor until
+            it is at least {HEADLINE_SURVIVOR_RULES.minAgeDays} days old with{" "}
+            {HEADLINE_SURVIVOR_RULES.minDailyCandles} daily candles.
+          </li>
+        )}
+        {t.dataWarnings.map((w) => (
+          <li key={w.kind}>{w.message}</li>
+        ))}
+      </ul>
+      {t.verdict === "survivor" && blockers.length > 0 && (
+        <p className="text-xs text-text-secondary">
+          Not ranked as top survivor because: {blockers.join("; ")}. The values
+          above are shown exactly as the API returned them.
+        </p>
+      )}
+    </section>
   );
 }
 

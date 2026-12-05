@@ -4,11 +4,15 @@ import { Activity } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { OhlcvCandle } from "@/lib/contracts";
 import {
+  drawdownBadgeClass,
   formatDateUtc,
   formatPct,
   formatPriceUsd,
   formatUsd,
 } from "./Formatters";
+
+/** Below this many candles the chart says there is too little history to read. */
+const MIN_CANDLES_FOR_TREND = 3;
 
 interface TokenOhlcvChartProps {
   dailyOhlcv: OhlcvCandle[];
@@ -57,7 +61,7 @@ export function TokenOhlcvChart({
               aria-hidden="true"
             />
             <h2 className="font-display text-lg font-bold uppercase tracking-[0.04em] text-text-primary">
-              Price &amp; Volume Decay
+              Price &amp; Volume
             </h2>
           </div>
           <span className="border border-border-strong bg-bg-recessed px-2.5 py-0.5 font-numeric text-[11px] uppercase text-text-muted">
@@ -162,19 +166,30 @@ export function TokenOhlcvChart({
               aria-hidden="true"
             />
             <h2 className="font-display text-lg font-bold uppercase tracking-[0.04em] text-text-primary">
-              Price &amp; Volume Decay
+              Price &amp; Volume
             </h2>
           </div>
           <p className="mt-0.5 text-xs text-text-secondary">
             Real CoinGecko / GeckoTerminal pool OHLCV ({candles.length}{" "}
-            {timeframe === "day" ? "daily" : "hourly"} candles). Hover or use
-            arrow keys to inspect bars.
+            {timeframe === "day" ? "daily" : "hourly"}{" "}
+            {candles.length === 1 ? "candle" : "candles"}). Hover or use arrow
+            keys to inspect bars.
           </p>
+          {candles.length < MIN_CANDLES_FOR_TREND && (
+            <p className="mt-1 text-xs text-accent-amber">
+              Only {candles.length}{" "}
+              {timeframe === "day" ? "daily" : "hourly"}{" "}
+              {candles.length === 1 ? "candle" : "candles"} so far: too little
+              history to read a trend or a drawdown.
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {athDrawdownPct !== null ? (
-            <span className="border border-status-dead/75 bg-status-dead/12 px-2.5 py-1 font-numeric text-xs font-semibold text-status-dead">
+            <span
+              className={`border px-2.5 py-1 font-numeric text-xs font-semibold ${drawdownBadgeClass(athDrawdownPct)}`}
+            >
               ATH Drawdown {formatPct(athDrawdownPct)}
             </span>
           ) : null}

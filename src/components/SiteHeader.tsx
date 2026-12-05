@@ -19,11 +19,13 @@ export function SiteHeader({
       <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-3 px-4 py-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="flex items-center gap-2.5 font-display text-xl font-bold tracking-wide"
+          className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-display text-lg font-bold tracking-wide sm:text-xl"
         >
-          <BrandMark className="size-8 shrink-0" />
-          LAUNCHPAD SURVIVAL
-          <span className="bg-bg-elevated px-2 py-1 font-numeric text-xs text-accent-amber">
+          <span className="flex items-center gap-2.5 whitespace-nowrap">
+            <BrandMark className="size-7 shrink-0 sm:size-8" />
+            LAUNCHPAD SURVIVAL
+          </span>
+          <span className="whitespace-nowrap bg-bg-elevated px-2 py-1 font-numeric text-[11px] text-accent-amber sm:text-xs">
             SOLANA TRENCHES
           </span>
         </Link>
@@ -38,7 +40,7 @@ export function SiteHeader({
             Trench Report
           </Link>
         </nav>
-        <div className="flex flex-1 flex-wrap items-center gap-2 lg:justify-end">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-1 lg:justify-end">
           <GlobalTokenSearch tokens={tokenDirectory} />
           <span className="bg-bg-recessed px-2 py-1 font-numeric text-xs">
             SOL {formatPriceUsd(solPriceUsd)}

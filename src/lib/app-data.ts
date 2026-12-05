@@ -15,6 +15,7 @@ import {
   buildTierCapabilityReport,
 } from "./contracts";
 import {
+  ALL_TRENCHES_SCOPE_LABEL,
   SCORING_FORMULA_SPEC,
   buildCohortSeries,
   buildCopycatSwarms,
@@ -75,9 +76,10 @@ export function getScoringFormulaSpec(): ScoringFormulaSpec {
 
 export async function getDashboardData(): Promise<DashboardPageData> {
   const storage = await getReadyStorage();
-  const [latestSync, tokens] = await Promise.all([
+  const [latestSync, tokens, dailyCandleCountByPool] = await Promise.all([
     storage.getLatestSyncRun(),
     storage.listTokensWithOutcomes(),
+    storage.countOhlcvCandlesByPool("day"),
   ]);
 
   const tier = detectApiTier();
@@ -107,11 +109,13 @@ export async function getDashboardData(): Promise<DashboardPageData> {
     asOfIso: asOfIso ?? new Date().toISOString(),
   });
 
-  const trenchTokens = classifyTrenchTokens(tokens, asOfIso);
+  const trenchTokens = classifyTrenchTokens(tokens, asOfIso, {
+    dailyCandleCountByPool,
+  });
   const copycatSwarms = buildCopycatSwarms(trenchTokens);
   const launchpadTrenchRows = buildLaunchpadTrenchRows(trenchTokens);
   const trenchSummary = buildTrenchDaySummary(trenchTokens, {
-    scopeLabel: "All Solana Trenches",
+    scopeLabel: ALL_TRENCHES_SCOPE_LABEL,
     asOfIso,
   });
 
@@ -196,9 +200,10 @@ export async function getLaunchpadPageData(
   if (!launchpad) return null;
 
   const storage = await getReadyStorage();
-  const [latestSync, allTokens] = await Promise.all([
+  const [latestSync, allTokens, dailyCandleCountByPool] = await Promise.all([
     storage.getLatestSyncRun(),
     storage.listTokensWithOutcomes(),
+    storage.countOhlcvCandlesByPool("day"),
   ]);
 
   const tokens = allTokens.filter((t) => t.launchpadSlug === slug);
@@ -225,7 +230,9 @@ export async function getLaunchpadPageData(
 
   // Classify across allTokens first so cross-launchpad clones (e.g. $PQC, $QI)
   // preserve their true global clone swarm context!
-  const allTrenchTokens = classifyTrenchTokens(allTokens, asOfIso);
+  const allTrenchTokens = classifyTrenchTokens(allTokens, asOfIso, {
+    dailyCandleCountByPool,
+  });
   const sectorTrenchTokens = allTrenchTokens.filter(
     (t) => t.launchpadSlug === slug,
   );
@@ -269,24 +276,36 @@ export async function getTokenPageData(
   const launchpad = LAUNCHPAD_BY_SLUG[token.launchpadSlug];
   if (!launchpad) return null;
 
-  const [latestSync, allTokens, dailyOhlcv, hourlyOhlcv, snapshots] =
-    await Promise.all([
-      storage.getLatestSyncRun(),
-      storage.listTokensWithOutcomes(),
-      storage.getOhlcvCandles(token.poolAddress, "day"),
-      storage.getOhlcvCandles(token.poolAddress, "hour"),
-      storage.getSnapshots(token.tokenAddress),
-    ]);
+  const [
+    latestSync,
+    allTokens,
+    dailyOhlcv,
+    hourlyOhlcv,
+    snapshots,
+    dailyCandleCountByPool,
+  ] = await Promise.all([
+    storage.getLatestSyncRun(),
+    storage.listTokensWithOutcomes(),
+    storage.getOhlcvCandles(token.poolAddress, "day"),
+    storage.getOhlcvCandles(token.poolAddress, "hour"),
+    storage.getSnapshots(token.tokenAddress),
+    storage.countOhlcvCandlesByPool("day"),
+  ]);
 
   const tier = detectApiTier();
   const tierReport = buildTierCapabilityReport(tier);
   const solPriceUsd = await resolveSolPriceUsd(storage, latestSync?.solPriceUsd);
   const asOfIso = latestSync?.finishedAt ?? token.snapshotAt;
 
-  const allTrenchTokens = classifyTrenchTokens(allTokens, asOfIso);
+  const classifyOptions = { dailyCandleCountByPool };
+  const allTrenchTokens = classifyTrenchTokens(
+    allTokens,
+    asOfIso,
+    classifyOptions,
+  );
   const trenchToken =
     allTrenchTokens.find((t) => t.tokenAddress === token.tokenAddress) ??
-    classifyTrenchTokens([token], asOfIso)[0];
+    classifyTrenchTokens([token], asOfIso, classifyOptions)[0];
 
   const cloneSiblings = trenchToken.copyCluster
     ? allTrenchTokens.filter(
@@ -331,9 +350,10 @@ export async function getCohortOgData(
   cohortKey: string,
 ): Promise<CohortOgData | null> {
   const storage = await getReadyStorage();
-  const [latestSync, tokens] = await Promise.all([
+  const [latestSync, tokens, dailyCandleCountByPool] = await Promise.all([
     storage.getLatestSyncRun(),
     storage.listTokensWithOutcomes(),
+    storage.countOhlcvCandlesByPool("day"),
   ]);
 
   if (tokens.length === 0) return null;
@@ -353,9 +373,11 @@ export async function getCohortOgData(
 
   if (!cohort) return null;
 
-  const allTrenchTokens = classifyTrenchTokens(tokens, asOfIso);
+  const allTrenchTokens = classifyTrenchTokens(tokens, asOfIso, {
+    dailyCandleCountByPool,
+  });
   const trenchSummary = buildTrenchDaySummary(allTrenchTokens, {
-    scopeLabel: "All Solana Trenches",
+    scopeLabel: ALL_TRENCHES_SCOPE_LABEL,
     asOfIso,
   });
   const trenchRows = buildLaunchpadTrenchRows(allTrenchTokens);

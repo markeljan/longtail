@@ -37,7 +37,13 @@ export function VerdictBadge({
   );
 }
 
-export function TrenchStats({ summary }: { summary: TrenchDaySummary }) {
+export function TrenchStats({
+  summary,
+  showSample = true,
+}: {
+  summary: TrenchDaySummary;
+  showSample?: boolean;
+}) {
   const { counts } = summary;
   const stats = [
     ["Rugs", counts.rug, verdictColors.rug],
@@ -50,21 +56,32 @@ export function TrenchStats({ summary }: { summary: TrenchDaySummary }) {
     ],
   ] as const;
   return (
-    <dl className="grid grid-cols-2 gap-px bg-border-hairline sm:grid-cols-4">
-      {stats.map(([label, value, color]) => (
-        <div
-          key={label}
-          className="flex flex-col-reverse gap-1 bg-bg-surface px-4 py-3"
-        >
-          <dt className="font-numeric text-xs uppercase tracking-wide text-text-secondary">
-            {label}
-          </dt>
-          <dd className={`font-display text-3xl font-semibold ${color}`}>
-            {value}
-          </dd>
+    <div className="space-y-2">
+      <dl className="grid grid-cols-2 gap-px bg-border-hairline sm:grid-cols-4">
+        {stats.map(([label, value, color]) => (
+          <div
+            key={label}
+            className="flex min-w-0 flex-col-reverse gap-1 bg-bg-surface px-3 py-3 sm:px-4"
+          >
+            <dt className="break-words font-numeric text-xs uppercase tracking-wide text-text-secondary">
+              {label}
+            </dt>
+            <dd className={`font-display text-3xl font-semibold ${color}`}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {showSample && summary.totalTokens > 0 && (
+        <div className="space-y-0.5 text-xs leading-relaxed text-text-muted">
+          <p>
+            <span className="text-text-secondary">Sample:</span>{" "}
+            {summary.sampleLabel}. Percentages are of these tracked launches.
+          </p>
+          <p>{summary.selectionNote}</p>
         </div>
-      ))}
-    </dl>
+      )}
+    </div>
   );
 }
 

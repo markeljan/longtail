@@ -97,6 +97,12 @@ describe("storage/sqlite", () => {
       expect(storedCandles).toHaveLength(56);
       expect(storedCandles[0]?.timestampSec).toBe(1791331200);
 
+      // Per-pool candle counts (used to gate the headline top survivor).
+      const dayCounts = await storage.countOhlcvCandlesByPool("day");
+      expect(dayCounts.get(token.poolAddress)).toBe(56);
+      const hourCounts = await storage.countOhlcvCandlesByPool("hour");
+      expect(hourCounts.has(token.poolAddress)).toBe(false);
+
       // Scored outcomes preserve nullable survival booleans cleanly.
       const outcome: ScoredTokenOutcome = {
         tokenAddress: token.tokenAddress,

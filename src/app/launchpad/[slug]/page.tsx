@@ -75,7 +75,7 @@ export default async function LaunchpadPage({ params }: Props) {
         </nav>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-display text-5xl font-bold">
+            <h1 className="break-words font-display text-4xl font-bold sm:text-5xl">
               {launchpad.shortName} Trenches
             </h1>
             <p className="mt-3 text-text-secondary">{trenchSummary.headline}</p>

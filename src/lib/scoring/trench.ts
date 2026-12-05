@@ -21,7 +21,54 @@ export interface CopycatClusterInfo {
   isOriginal: boolean;
   originalAddress: string;
   originalSymbol: string;
+  /** Earliest-launched member of the cluster (by poolCreatedAt), which may differ from `originalAddress`. */
+  firstLaunchedAddress: string;
   launchpads: LaunchpadSlug[];
+}
+
+/**
+ * Rules a survivor must pass before it can be named the headline "top survivor".
+ * See docs/METHODOLOGY.md §6 for the reasoning behind each threshold.
+ */
+export const HEADLINE_SURVIVOR_RULES = {
+  /** Minimum pool age at snapshot time, in days. */
+  minAgeDays: 3,
+  /** Minimum number of synced daily OHLCV candles. */
+  minDailyCandles: 3,
+  /** FDV above this multiple of pool liquidity is flagged as implausible. */
+  maxFdvToLiquidityRatio: 100,
+  /** Minimum unlabelled top-holder wallets sharing a near-identical balance to raise a warning. */
+  uniformHolderMinWallets: 10,
+  /** ...and the share of listed unlabelled wallets they must make up. */
+  uniformHolderMinFraction: 0.5,
+  /** Balances within this relative band (max <= min * (1 + band)) count as near-identical. */
+  uniformHolderBand: 0.05,
+} as const;
+
+/** Scope label used for the all-launchpad view; the headline omits it. */
+export const ALL_TRENCHES_SCOPE_LABEL = "All Solana Trenches";
+
+/** One-line, accurate description of how launches enter the sample (see scripts/sync.ts). */
+export const SAMPLE_SELECTION_NOTE =
+  "Launches come from each sync's first page of GeckoTerminal pools per launchpad plus the newest Solana pools (and pool-age sweeps with an Analyst key), so the sample leans toward active and brand-new pools. It is not every launch.";
+
+export type DataQualityWarningKind = "fdv_liquidity_ratio" | "uniform_top_holders";
+
+export interface DataQualityWarning {
+  kind: DataQualityWarningKind;
+  /** Short label for chips and blocker lists. */
+  label: string;
+  /** Full explanation quoting the API values unchanged. */
+  message: string;
+}
+
+export interface TrenchSample {
+  trackedCount: number;
+  recent24hCount: number;
+  firstLaunchIso: string | null;
+  lastLaunchIso: string | null;
+  firstSnapshotIso: string | null;
+  lastSnapshotIso: string | null;
 }
 
 export interface TrenchToken {
@@ -60,6 +107,13 @@ export interface TrenchToken {
   holdersCount: number | null;
   hasTop40Holders: boolean;
   graduationCompleted: boolean | null;
+  snapshotAt: string;
+  /** Synced daily OHLCV candles for this pool; null when the count was not supplied. */
+  dailyCandleCount: number | null;
+  /** True when the token is younger than the minimum age or has too few daily candles to call. */
+  tooNewToCall: boolean;
+  tooNewReasons: string[];
+  dataWarnings: DataQualityWarning[];
 }
 
 export interface CopycatSwarm {
@@ -118,7 +172,14 @@ export interface TrenchDaySummary {
   rugVolume24hUsd: number;
   totalVolume24hUsd: number;
   totalReserveUsd: number;
+  sample: TrenchSample;
+  /** e.g. "463 launches tracked · launched 2025-02-11 → 2026-12-04 UTC (190 in the last 24h) · ..." */
+  sampleLabel: string;
+  selectionNote: string;
+  /** Highest-scoring survivor that passes HEADLINE_SURVIVOR_RULES, or null. */
   topSurvivor: TrenchToken | null;
+  /** Survivors excluded from the top-survivor pick because they are too new to call. */
+  survivorsTooNewCount: number;
   biggestRug: TrenchToken | null;
   biggestSwarm: CopycatSwarm | null;
   hourlyBuckets: TrenchHourlyBucket[];
@@ -174,6 +235,190 @@ function fmtUsdCompact(value: number): string {
   if (abs >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
   if (abs >= 1_000) return `$${(value / 1_000).toFixed(1)}K`;
   return `$${Math.round(value).toLocaleString("en-US")}`;
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+function formatShare(pct: number): string {
+  return pct >= 1 ? `${round1(pct)}%` : `${Number(pct.toPrecision(2))}%`;
+}
+
+/**
+ * Flags API values that are real but implausible. Values are quoted unchanged;
+ * a warning never edits or hides the number it describes.
+ */
+export function detectDataQualityWarnings(
+  t: Pick<TokenWithOutcome, "fdvUsd" | "reserveUsd" | "securityAndHolders">,
+): DataQualityWarning[] {
+  const warnings: DataQualityWarning[] = [];
+  const rules = HEADLINE_SURVIVOR_RULES;
+
+  const fdv = t.fdvUsd;
+  if (
+    fdv !== null &&
+    Number.isFinite(fdv) &&
+    fdv > 0 &&
+    Number.isFinite(t.reserveUsd) &&
+    t.reserveUsd > 0
+  ) {
+    const ratio = fdv / t.reserveUsd;
+    if (ratio > rules.maxFdvToLiquidityRatio) {
+      warnings.push({
+        kind: "fdv_liquidity_ratio",
+        label: `FDV ${Math.round(ratio)}× liquidity`,
+        message: `FDV ${fmtUsdCompact(fdv)} is ${Math.round(ratio).toLocaleString("en-US")}× the pool's ${fmtUsdCompact(t.reserveUsd)} liquidity. GeckoTerminal computes FDV as price × total supply; with this little liquidity only a small part of the supply could be sold near that price, so treat the FDV as a paper value.`,
+      });
+    }
+  }
+
+  const wallets = (t.securityAndHolders?.topHoldersDetailed ?? []).filter(
+    (w) =>
+      !w.label &&
+      w.percentage !== null &&
+      Number.isFinite(w.percentage) &&
+      w.percentage > 0,
+  );
+  if (wallets.length >= rules.uniformHolderMinWallets) {
+    const shares = wallets
+      .map((w) => w.percentage as number)
+      .sort((a, b) => a - b);
+    let best = 0;
+    let bestLow = 0;
+    let hi = 0;
+    for (let lo = 0; lo < shares.length; lo++) {
+      if (hi < lo) hi = lo;
+      while (
+        hi + 1 < shares.length &&
+        shares[hi + 1] <= shares[lo] * (1 + rules.uniformHolderBand)
+      ) {
+        hi += 1;
+      }
+      if (hi - lo + 1 > best) {
+        best = hi - lo + 1;
+        bestLow = shares[lo];
+      }
+    }
+    if (
+      best >= rules.uniformHolderMinWallets &&
+      best / wallets.length >= rules.uniformHolderMinFraction
+    ) {
+      warnings.push({
+        kind: "uniform_top_holders",
+        label: `${best} wallets hold identical shares`,
+        message: `${best} of the ${wallets.length} largest unlabelled wallets each hold about ${formatShare(bestLow)} of supply. Many wallets with near-identical balances usually means one buyer split across wallets (or a scripted airdrop), so the holder count overstates how widely the token is held.`,
+      });
+    }
+  }
+
+  return warnings;
+}
+
+/** Reasons a token is too new to call; empty when it is old enough with enough candles. */
+export function getTooNewToCallReasons(
+  ageDays: number,
+  dailyCandleCount: number | null,
+): string[] {
+  const rules = HEADLINE_SURVIVOR_RULES;
+  const reasons: string[] = [];
+  if (!(ageDays >= rules.minAgeDays)) {
+    reasons.push(
+      `${round1(Math.max(0, ageDays))} days old at the snapshot (under ${rules.minAgeDays})`,
+    );
+  }
+  if (
+    dailyCandleCount !== null &&
+    dailyCandleCount > 0 &&
+    dailyCandleCount < rules.minDailyCandles
+  ) {
+    reasons.push(
+      `only ${plural(dailyCandleCount, "daily candle")} of price history (under ${rules.minDailyCandles})`,
+    );
+  }
+  return reasons;
+}
+
+/**
+ * Why a token cannot be the headline top survivor. Empty means eligible.
+ * Survivor verdicts and counts are unchanged; this only gates the single name we headline.
+ */
+export function getHeadlineSurvivorBlockers(t: TrenchToken): string[] {
+  const blockers: string[] = [];
+  if (t.verdict !== "survivor") blockers.push(`Verdict is ${t.verdictLabel}`);
+  blockers.push(...t.tooNewReasons);
+  if (t.dailyCandleCount === null || t.dailyCandleCount === 0) {
+    blockers.push("no daily price history synced");
+  }
+  const cluster = t.copyCluster;
+  if (cluster && cluster.firstLaunchedAddress !== t.tokenAddress) {
+    blockers.push(
+      `a later launch of $${cluster.displaySymbol} (${cluster.clusterSize} launches share the ticker)`,
+    );
+  }
+  for (const w of t.dataWarnings) blockers.push(w.label);
+  return blockers;
+}
+
+/** Highest-scoring survivor with no headline blockers (score, then liquidity). */
+export function selectTopSurvivor(
+  tokens: readonly TrenchToken[],
+): TrenchToken | null {
+  return (
+    tokens
+      .filter(
+        (t) =>
+          t.verdict === "survivor" &&
+          getHeadlineSurvivorBlockers(t).length === 0,
+      )
+      .sort((a, b) => b.score - a.score || b.reserveUsd - a.reserveUsd)[0] ??
+    null
+  );
+}
+
+function formatUtcMinute(iso: string | null): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString().slice(0, 16).replace("T", " ");
+}
+
+export function buildTrenchSample(tokens: readonly TrenchToken[]): TrenchSample {
+  const launches = tokens
+    .map((t) => (t.poolCreatedAt ? Date.parse(t.poolCreatedAt) : NaN))
+    .filter((ms) => Number.isFinite(ms));
+  const snapshots = tokens
+    .map((t) => Date.parse(t.snapshotAt))
+    .filter((ms) => Number.isFinite(ms));
+  const iso = (ms: number | undefined) =>
+    ms === undefined || !Number.isFinite(ms) ? null : new Date(ms).toISOString();
+  return {
+    trackedCount: tokens.length,
+    recent24hCount: tokens.filter((t) => t.inLatest24hWindow).length,
+    firstLaunchIso: launches.length ? iso(Math.min(...launches)) : null,
+    lastLaunchIso: launches.length ? iso(Math.max(...launches)) : null,
+    firstSnapshotIso: snapshots.length ? iso(Math.min(...snapshots)) : null,
+    lastSnapshotIso: snapshots.length ? iso(Math.max(...snapshots)) : null,
+  };
+}
+
+export function formatTrenchSampleLabel(sample: TrenchSample): string {
+  const parts = [`${sample.trackedCount.toLocaleString("en-US")} launches tracked`];
+  if (sample.firstLaunchIso && sample.lastLaunchIso) {
+    parts.push(
+      `launched ${sample.firstLaunchIso.slice(0, 10)} → ${sample.lastLaunchIso.slice(0, 10)} UTC (${sample.recent24hCount} in the last 24h)`,
+    );
+  }
+  const first = formatUtcMinute(sample.firstSnapshotIso);
+  const last = formatUtcMinute(sample.lastSnapshotIso);
+  if (first && last) {
+    parts.push(
+      first === last
+        ? `snapshot ${last} UTC`
+        : `snapshots ${first} → ${last} UTC`,
+    );
+  }
+  return parts.join(" · ");
 }
 
 export function normalizeTickerSymbol(symbol: string): string {
@@ -300,6 +545,7 @@ function detectRugSignal(t: TokenWithOutcome): {
 export function classifyTrenchTokens(
   tokens: readonly TokenWithOutcome[],
   asOfIso?: string | null,
+  options: { dailyCandleCountByPool?: ReadonlyMap<string, number> } = {},
 ): TrenchToken[] {
   if (tokens.length === 0) return [];
 
@@ -354,6 +600,16 @@ export function classifyTrenchTokens(
     });
 
     const original = sorted[0];
+    const firstLaunched = [...group].sort((a, b) => {
+      const ta = a.poolCreatedAt
+        ? Date.parse(a.poolCreatedAt)
+        : Number.POSITIVE_INFINITY;
+      const tb = b.poolCreatedAt
+        ? Date.parse(b.poolCreatedAt)
+        : Number.POSITIVE_INFINITY;
+      if (ta !== tb) return ta - tb;
+      return a.tokenAddress.localeCompare(b.tokenAddress);
+    })[0];
     const uniqueLaunchpads = [...new Set(sorted.map((item) => item.launchpadSlug))];
 
     sorted.forEach((item, index) => {
@@ -365,6 +621,7 @@ export function classifyTrenchTokens(
         isOriginal: index === 0,
         originalAddress: original.tokenAddress,
         originalSymbol: original.symbol,
+        firstLaunchedAddress: firstLaunched.tokenAddress,
         launchpads: uniqueLaunchpads,
       });
     });
@@ -392,6 +649,13 @@ export function classifyTrenchTokens(
     const rugCheck = detectRugSignal(t);
     const txTotal24h = t.txBuys24h + t.txSells24h;
     const holdersCount = t.securityAndHolders?.holdersCount ?? null;
+    const dailyCandleCount = options.dailyCandleCountByPool
+      ? (options.dailyCandleCountByPool.get(t.poolAddress) ?? 0)
+      : null;
+    const tooNewReasons = getTooNewToCallReasons(
+      t.outcome.ageDays,
+      dailyCandleCount,
+    );
 
     let verdict: TrenchVerdict;
     let verdictReason: string;
@@ -470,6 +734,11 @@ export function classifyTrenchTokens(
         Array.isArray(t.securityAndHolders?.topHoldersDetailed) &&
         t.securityAndHolders.topHoldersDetailed.length > 0,
       graduationCompleted: t.securityAndHolders?.graduationCompleted ?? null,
+      snapshotAt: t.snapshotAt,
+      dailyCandleCount,
+      tooNewToCall: tooNewReasons.length > 0,
+      tooNewReasons,
+      dataWarnings: detectDataQualityWarnings(t),
     };
   });
 }
@@ -563,11 +832,7 @@ export function buildLaunchpadTrenchRows(
           ? round1(scores[mid])
           : round1((scores[mid - 1] + scores[mid]) / 2);
 
-    const topSurvivor =
-      [...group]
-        .filter((t) => t.verdict === "survivor")
-        .sort((a, b) => b.score - a.score || b.reserveUsd - a.reserveUsd)[0] ??
-      null;
+    const topSurvivor = selectTopSurvivor(group);
 
     rows.push({
       launchpadSlug: slug,
@@ -600,7 +865,7 @@ export function buildTrenchDaySummary(
   trenchTokens: readonly TrenchToken[],
   options: { scopeLabel?: string; asOfIso?: string | null } = {},
 ): TrenchDaySummary {
-  const scopeLabel = options.scopeLabel ?? "All Solana Trenches";
+  const scopeLabel = options.scopeLabel ?? ALL_TRENCHES_SCOPE_LABEL;
   const asOfIso = options.asOfIso ?? null;
 
   const counts: Record<TrenchVerdict, number> = {
@@ -656,11 +921,12 @@ export function buildTrenchDaySummary(
   const totalCloneSwarms = swarms.length;
   const totalClonedTokens = swarms.reduce((sum, s) => sum + s.count, 0);
 
-  const topSurvivor =
-    [...trenchTokens]
-      .filter((t) => t.verdict === "survivor")
-      .sort((a, b) => b.score - a.score || b.reserveUsd - a.reserveUsd)[0] ??
-    null;
+  const topSurvivor = selectTopSurvivor(trenchTokens);
+  const survivorsTooNewCount = trenchTokens.filter(
+    (t) => t.verdict === "survivor" && t.tooNewToCall,
+  ).length;
+  const sample = buildTrenchSample(trenchTokens);
+  const sampleLabel = formatTrenchSampleLabel(sample);
 
   const biggestRug =
     [...trenchTokens]
@@ -681,7 +947,7 @@ export function buildTrenchDaySummary(
 
   const windowLabel =
     totalTokens > 0 && recent24hCount < totalTokens
-      ? `UTC Launch Clock · ${totalTokens} synced (${recent24hCount} in last 24h)${asOfIso ? ` · ${asOfIso.slice(0, 10)}` : ""}`
+      ? `UTC Launch Clock · ${totalTokens} launches tracked (${recent24hCount} in last 24h)${asOfIso ? ` · ${asOfIso.slice(0, 10)}` : ""}`
       : asOfIso
         ? `Last 24h UTC · ${asOfIso.slice(0, 10)}`
         : "Last 24h UTC Replay";
@@ -700,7 +966,11 @@ export function buildTrenchDaySummary(
       rugVolume24hUsd: 0,
       totalVolume24hUsd: 0,
       totalReserveUsd: 0,
+      sample,
+      sampleLabel,
+      selectionNote: SAMPLE_SELECTION_NOTE,
       topSurvivor: null,
+      survivorsTooNewCount: 0,
       biggestRug: null,
       biggestSwarm: null,
       hourlyBuckets,
@@ -712,10 +982,12 @@ export function buildTrenchDaySummary(
     };
   }
 
-  const headline = `${casualtyRatePct}% of ${scopeLabel} launches fell — only ${counts.survivor} of ${totalTokens} survived`;
+  const scopeWords =
+    scopeLabel === ALL_TRENCHES_SCOPE_LABEL ? "" : `${scopeLabel} `;
+  const headline = `${casualtyRatePct}% of the ${totalTokens.toLocaleString("en-US")} ${scopeWords}launches we tracked fell — only ${counts.survivor} survived`;
 
   const briefBullets: string[] = [
-    `Tracked ${totalTokens.toLocaleString("en-US")} synced Solana launches (${recent24hCount} in the last 24h): ${counts.rug} rugged, ${counts.copycat} copycat clones, ${counts.dead + counts.zombie} dead or stalled zombies, and just ${counts.survivor} survivors (${survivalRatePct}%).`,
+    `Of ${totalTokens.toLocaleString("en-US")} ${scopeWords}launches we tracked (${recent24hCount} launched in the last 24h): ${counts.rug} rugged, ${counts.copycat} copycat clones, ${counts.dead + counts.zombie} dead or stalled zombies, and just ${counts.survivor} survivors (${survivalRatePct}% of tracked launches).`,
   ];
 
   if (biggestRug) {
@@ -732,24 +1004,30 @@ export function buildTrenchDaySummary(
 
   if (topSurvivor) {
     briefBullets.push(
-      `Top survivor: $${topSurvivor.symbol} (${topSurvivor.launchpadName}) — ${topSurvivor.verdictReason}.`,
+      `Top survivor: $${topSurvivor.symbol} (${topSurvivor.launchpadName}) — ${topSurvivor.verdictReason} · ${round1(topSurvivor.ageDays)} days old.`,
+    );
+  }
+  if (survivorsTooNewCount > 0) {
+    briefBullets.push(
+      `${survivorsTooNewCount} of the ${counts.survivor} survivors are under ${HEADLINE_SURVIVOR_RULES.minAgeDays} days old or have under ${HEADLINE_SURVIVOR_RULES.minDailyCandles} daily candles: too new to call, so they are left out of the top-survivor pick.`,
     );
   }
 
   const windowHeaderNote =
     recent24hCount < totalTokens
-      ? `${totalTokens} synced launches, ${recent24hCount} in last 24h`
+      ? `${totalTokens} tracked launches, ${recent24hCount} in last 24h`
       : "Last 24h UTC";
 
   const xRecapLines = [
     `Solana Trenches (${asOfIso ? asOfIso.slice(0, 10) : "Live"} · ${windowHeaderNote}):`,
     ``,
-    `• ${totalTokens} launches tracked across ${scopeLabel}`,
+    `• ${totalTokens} ${scopeWords}launches tracked (a sample, not every launch)`,
     `• ${counts.rug} Rugs (${fmtUsdCompact(rugVolume24hUsd)} 24h vol across rug-flagged pools)`,
     `• ${totalCloneSwarms} Copycat swarms (${totalNonOriginalClones} clones across ${totalClonedTokens} total launches${biggestSwarm ? `, led by $${biggestSwarm.displaySymbol} ×${biggestSwarm.count}` : ""})`,
     `• ${counts.dead + counts.zombie} Dead & Zombie pools`,
-    `• ${counts.survivor} Survivors (${survivalRatePct}% survival rate${topSurvivor ? ` — top: $${topSurvivor.symbol}` : ""})`,
+    `• ${counts.survivor} Survivors (${survivalRatePct}% of tracked launches${topSurvivor ? ` — top: $${topSurvivor.symbol}` : ""})`,
     ``,
+    `Sample: ${sampleLabel}. Launches come from GeckoTerminal pool lists, not every Solana launch.`,
     `Data: CoinGecko API & GeckoTerminal`,
   ];
 
@@ -766,7 +1044,11 @@ export function buildTrenchDaySummary(
     rugVolume24hUsd,
     totalVolume24hUsd,
     totalReserveUsd,
+    sample,
+    sampleLabel,
+    selectionNote: SAMPLE_SELECTION_NOTE,
     topSurvivor,
+    survivorsTooNewCount,
     biggestRug,
     biggestSwarm,
     hourlyBuckets,

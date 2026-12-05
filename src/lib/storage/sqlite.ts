@@ -866,6 +866,25 @@ export class SqliteStorageAdapter implements StorageAdapter {
     }));
   }
 
+  async countOhlcvCandlesByPool(
+    timeframe: "day" | "hour",
+  ): Promise<Map<string, number>> {
+    const db = this.ensureDb();
+    const rows = db
+      .prepare(
+        `
+      SELECT pool_address, COUNT(*) AS candle_count
+      FROM ohlcv_candles
+      WHERE timeframe = ?
+      GROUP BY pool_address
+    `,
+      )
+      .all(timeframe) as SqlRow[];
+    return new Map(
+      rows.map((row) => [String(row.pool_address), toNumber(row.candle_count)]),
+    );
+  }
+
   async getSnapshots(tokenAddress: string): Promise<TokenSnapshotPoint[]> {
     const db = this.ensureDb();
     const rows = db

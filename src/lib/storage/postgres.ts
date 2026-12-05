@@ -775,6 +775,25 @@ export class PostgresStorageAdapter implements StorageAdapter {
     }));
   }
 
+  async countOhlcvCandlesByPool(
+    timeframe: "day" | "hour",
+  ): Promise<Map<string, number>> {
+    await this.init();
+    const rows = await this.queryRows(
+      `SELECT pool_address, COUNT(*) AS candle_count
+       FROM ohlcv_candles
+       WHERE timeframe = $1
+       GROUP BY pool_address`,
+      [timeframe],
+    );
+    return new Map(
+      rows.map((row) => [
+        String(row.pool_address),
+        toNumber(row.candle_count, 0),
+      ]),
+    );
+  }
+
   async getSnapshots(tokenAddress: string): Promise<TokenSnapshotPoint[]> {
     await this.init();
     const rows = await this.queryRows(

@@ -6,6 +6,7 @@ This document specifies the exact cohort definitions, launchpad deduplication ru
 - [`src/lib/scoring/formula.ts`](../src/lib/scoring/formula.ts)
 - [`src/lib/scoring/score-token.ts`](../src/lib/scoring/score-token.ts)
 - [`src/lib/scoring/aggregations.ts`](../src/lib/scoring/aggregations.ts)
+- [`src/lib/scoring/trench.ts`](../src/lib/scoring/trench.ts) (headline survivor rules, data-quality warnings, sample label)
 - [`scripts/sync.ts`](../scripts/sync.ts)
 
 **Formula Version:** `1.0.0` (`SCORING_FORMULA_SPEC.version`)
@@ -253,7 +254,55 @@ Using `maxObservedValuation = max(effectiveVal ?? 0, peakValuationUsd ?? 0)`:
 
 ---
 
-## 6. Known Sample Scope & Analyst-Key Limitations
+## 6. Headline Top Survivor, "Too New to Call" & Data-Quality Warnings
+
+Survivor verdicts and every count are unchanged by this section. It only decides which single survivor the Trench Report, Day Summary, X recap and share cards name as **top survivor**, and which caveats a token page shows.
+
+### Why
+
+On the 2026-12-04 06:01 UTC sync the highest-scoring survivor was `$VIDA` (`13qp25B4TbLcFeYY1Rs27mug1fYKDmfCqkzfj9uwpump`, PumpSwap), score `99.6`. Every input was a real API value, but it was the wrong token to headline:
+
+- The pool was created `2026-12-03T00:30:05Z`, so it was `1.23` days old with **one** daily candle. The snapshot price (`$0.5157`) was above that candle's high, so it was its own peak (`athDrawdownPct = 0`) and `drawdown` scored near 100, and the ~17,500× move from the first candle's open (`$0.0000294`) maxed out `returnScore`.
+- It was the **second** `$VIDA` in the sample; another `$VIDA` launched `2026-12-02T08:17:09Z`. Because both were alive, the clone ranking (alive first, then earliest) correctly called it clone #2, but survivors are classified before copycats, so it stayed a survivor and won on score.
+- FDV `$515.69M` against `$1.56M` liquidity (331×). GeckoTerminal computes FDV as price × total supply (`~1B` tokens × `$0.5157`), so the number is what the API returned, but almost none of it could be sold at that price.
+- 39 unlabelled top-40 wallets each held about `0.05%` of supply, a pattern typical of one buyer split across wallets.
+- A day later the public GeckoTerminal API showed it down `-88%` in 24h (price `$0.0616`, FDV `$61.6M`).
+
+### Rules (`HEADLINE_SURVIVOR_RULES`)
+
+A survivor can be named top survivor only if `getHeadlineSurvivorBlockers` returns nothing:
+
+| Rule | Threshold | Reason |
+| --- | --- | --- |
+| Minimum age | `ageDays >= 3` | One- or two-day-old pools are still in the launch spike; "survived" means little yet. |
+| Minimum observations | `>= 3` synced daily OHLCV candles (`countOhlcvCandlesByPool("day")`) | Drawdown and return need more than one bar. No candles at all also blocks. |
+| First launch of its ticker | not blocked only if it is the earliest-created member of its clone cluster (`firstLaunchedAddress`) | A later copy of an existing ticker should not headline, even when it outlives the first. |
+| No data-quality warning | none of the warnings below | An implausible value should not carry the headline. |
+
+`selectTopSurvivor` then picks the highest score (liquidity breaks ties) among eligible survivors. If none qualifies, the top survivor is shown as "None qualifies yet". The report adds one line stating how many survivors were too new to call.
+
+### Too new to call
+
+`getTooNewToCallReasons(ageDays, dailyCandleCount)` flags a token when `ageDays < 3` or when it has `1–2` daily candles. The token page shows a **TOO NEW TO CALL** chip, marks the score "(provisional)" and lists the reasons. The stored score is not changed or capped.
+
+### Data-quality warnings (`detectDataQualityWarnings`)
+
+Warnings quote the API values unchanged and never edit them:
+
+- **`fdv_liquidity_ratio`**: `fdvUsd / reserveUsd > 100`. Most survivors in the 2026-12-04 sample sat between 1× and 30×; above 100× a small sale would move the price far below the FDV implied price.
+- **`uniform_top_holders`**: among unlabelled `topHoldersDetailed` wallets (Analyst tier; labelled wallets such as `LP` are ignored), at least `10` wallets whose shares fall within a 5% band (`max <= min × 1.05`), and they make up at least half of the listed unlabelled wallets.
+
+### Token chart
+
+The chart is titled "Price & Volume". Below 3 candles it says there is too little history to read a trend or a drawdown. The ATH-drawdown badge is grey above `-25%`, amber from `-25%` to `-60%`, and red below `-60%`.
+
+---
+
+## 7. Known Sample Scope & Analyst-Key Limitations
+
+**The rates are of the launches we tracked, not of every Solana launch.** Every survival percentage is shown with its sample: how many launches, their launch-date range, how many launched in the 24h before the latest sync, and the snapshot time(s) (`buildTrenchSample` / `formatTrenchSampleLabel`).
+
+How launches enter the sample (`scripts/sync.ts`): each sync fetches page 1 (20 pools) of `/networks/solana/dexes/{dex}/pools` for each of the 13 launchpads in GeckoTerminal's default order, plus page 1 of `/networks/solana/new_pools`; with an Analyst key it also fetches page 1 of `megafilter` for four pool-age windows. Pools are deduplicated by token and **upserted**, so the stored sample is the union of every sync so far, and each token keeps the values from the last sync that saw it. The sample therefore leans toward active and brand-new pools.
 
 1. **Keyless Top-Pool Selection Bias:** Without `COINGECKO_API_KEY`, `scripts/sync.ts` collects `page=1` (20 pools/page) from per-DEX `/networks/solana/dexes/{dex}/pools` and `/networks/solana/new_pools`. Per-DEX default listings surface currently active/top-liquidity or brand-new pools rather than exhaustive historical launches, which introduces **survivorship / top-pool selection bias** and can leave 7d or 30d `eligibleCount` small or `0` on newer launchpads.
 2. **Unbiased Cohort Sweeps via Analyst `megafilter`:** Configuring an Analyst/Pro `COINGECKO_API_KEY` unlocks `GET /onchain/pools/megafilter`, which `scripts/sync.ts` sweeps across explicit pool-age windows (`0-24h`, `1d-7d`, `7d-30d`, `30d-90d`, sorted by `pool_created_at_desc`) for representative cohort denominators.

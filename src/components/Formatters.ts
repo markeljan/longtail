@@ -171,3 +171,14 @@ export function getSectorStatusStamp(row: {
   return { label: "ZOMBIE", tone: "zombie" };
 }
 
+
+/** Badge colour follows the drawdown value: near the ATH reads neutral, deep losses read red. */
+export function drawdownBadgeClass(athDrawdownPct: number): string {
+  if (athDrawdownPct > -25) {
+    return "border-border-strong bg-bg-recessed text-text-secondary";
+  }
+  if (athDrawdownPct > -60) {
+    return "border-status-zombie/75 bg-status-zombie/12 text-status-zombie";
+  }
+  return "border-status-dead/75 bg-status-dead/12 text-status-dead";
+}

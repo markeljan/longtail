@@ -177,8 +177,11 @@ export function TrenchShareCard({
   const headline = !summary?.totalTokens
     ? "Awaiting synced launches"
     : launchpad
-      ? `${launchpad} · ${summary.survivalRatePct}% survived`
-      : `${summary.casualtyRatePct}% fell · ${summary.counts.survivor} of ${summary.totalTokens} survived`;
+      ? `${launchpad} · ${summary.survivalRatePct}% of ${summary.totalTokens} tracked survived`
+      : `${summary.casualtyRatePct}% of ${summary.totalTokens} tracked launches fell`;
+  const sampleLine = summary?.totalTokens
+    ? `Sample of ${summary.totalTokens} launches tracked via GeckoTerminal${summary.sample.firstLaunchIso && summary.sample.lastLaunchIso ? `, launched ${summary.sample.firstLaunchIso.slice(0, 10)} → ${summary.sample.lastLaunchIso.slice(0, 10)}` : ""} · not every launch`
+    : null;
   const counts = summary?.counts;
   const stats = [
     ["RUGS", counts?.rug, "#ee766c"],
@@ -187,7 +190,14 @@ export function TrenchShareCard({
     ["SURVIVORS", counts?.survivor, "#4aba6a"],
   ] as const;
   const highlights = [
-    ["Top Survivor", summary?.topSurvivor && `$${summary.topSurvivor.symbol}`],
+    [
+      "Top Survivor",
+      summary?.topSurvivor
+        ? `$${summary.topSurvivor.symbol}`
+        : summary?.counts.survivor
+          ? "None qualifies yet"
+          : null,
+    ],
     ["Biggest Rug", summary?.biggestRug && `$${summary.biggestRug.symbol}`],
     [
       "Biggest Clone Swarm",
@@ -213,7 +223,7 @@ export function TrenchShareCard({
       <div
         style={{
           display: "flex",
-          fontSize: 70,
+          fontSize: 62,
           lineHeight: 1.04,
           fontWeight: 700,
           textTransform: "uppercase",
@@ -235,6 +245,11 @@ export function TrenchShareCard({
         </span>
         <span>{date ?? "—"} · SOLANA</span>
       </div>
+      {sampleLine && (
+        <div style={{ display: "flex", fontSize: 19, color: "#a7b19e" }}>
+          {sampleLine}
+        </div>
+      )}
       <div style={{ display: "flex", gap: 4 }}>
         {stats.map(([label, value, color]) => (
           <div

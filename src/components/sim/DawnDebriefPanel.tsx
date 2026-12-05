@@ -40,8 +40,11 @@ export function DawnDebriefPanel({
           ],
           [
             "Top Survivor",
-            topSurvivor &&
-              `$${topSurvivor.symbol} · ${formatUsd(topSurvivor.reserveUsd)} liq.`,
+            topSurvivor
+              ? `$${topSurvivor.symbol} · ${formatUsd(topSurvivor.reserveUsd)} liq.`
+              : summary.counts.survivor > 0
+                ? "None qualifies yet"
+                : null,
           ],
         ].map(([label, value]) => (
           <div key={label}>

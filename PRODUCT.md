@@ -17,7 +17,7 @@ Launchpad Survival ("A Day in the Trenches") turns Solana onchain launchpad pool
 
 ## Positioning
 
-Unlike token screeners that show only live winners or raw price feeds, Launchpad Survival classifies every launch across 13 active Solana launchpads (bonding curves like `pump-fun` alongside graduated AMMs like `pumpswap`) into five transparent forensic verdicts (`Survivor`, `Rugged`, `Copycat`, `Zombie`, `Dead`) backed by a live 0–100 CoinGecko scoring formula, duplicate-ticker clone swarm detection, and a scrubbable 24-hour UTC replay.
+Unlike token screeners that show only live winners or raw price feeds, Launchpad Survival classifies every launch it tracks across 13 active Solana launchpads (bonding curves like `pump-fun` alongside graduated AMMs like `pumpswap`) into five transparent forensic verdicts (`Survivor`, `Rugged`, `Copycat`, `Zombie`, `Dead`) backed by a live 0–100 CoinGecko scoring formula, duplicate-ticker clone swarm detection, and a scrubbable 24-hour UTC replay.
 
 ## Operating Context
 
