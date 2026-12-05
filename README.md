@@ -30,7 +30,7 @@ Every single token, launch timestamp, clone swarm, rug signal, and survival metr
 ### 2. End-of-Day Trench Summary (`24:00 UTC` — Verdict Counts, Standouts & X Recap)
 ![End-of-Day Trench Summary](docs/screenshots/02-day-summary.png)
 
-### 3. Trench Report (`/?mode=report` — Daily Brief, Live 1200×630 Card, Launchpad Table & Clone Swarms)
+### 3. Trench Report (`/?mode=report` — Headline, Daily Brief, Live 1200×630 Card & Launchpad Survival Table)
 ![Trench Report](docs/screenshots/03-trench-report.png)
 
 ### 4. Token Forensic Autopsy (`/token/[address]` — Verdict, OHLCV & Top-40 Solana Wallets)
