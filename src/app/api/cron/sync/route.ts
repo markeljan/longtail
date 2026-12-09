@@ -20,9 +20,14 @@ export async function GET(request: NextRequest) {
       rescoreOnly: false,
       fromFixtures: false,
       enrichLimit: 40,
+      apiBudgetMs: 90_000,
     });
     invalidateAppDataCache();
-    revalidatePath("/", "layout");
+    revalidatePath("/");
+    revalidatePath("/wrapped/daily");
+    revalidatePath("/wrapped/weekly");
+    revalidatePath("/wrapped/monthly");
+    revalidatePath("/traders");
     revalidatePath("/sitemap.xml");
     return NextResponse.json({
       ok: summary.status !== "error",
@@ -34,9 +39,7 @@ export async function GET(request: NextRequest) {
       launchpadsCovered: summary.launchpadsCovered.length,
       outcomes: summary.outcomeCounts,
     });
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Unexpected sync failure";
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+  } catch {
+    return NextResponse.json({ ok: false, error: "Unexpected sync failure" }, { status: 500 });
   }
 }

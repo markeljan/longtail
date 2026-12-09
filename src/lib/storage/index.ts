@@ -1,4 +1,3 @@
-import type { StorageAdapter } from "../contracts";
 import {
   createPostgresStorage,
   getPostgresStorage,
@@ -41,7 +40,7 @@ export interface CreateStorageOptions {
  */
 export function createStorage(
   options: CreateStorageOptions = {},
-): { adapter: StorageAdapter; label: string } {
+): { adapter: PostgresStorageAdapter | SqliteStorageAdapter; label: string } {
   if (options.dbPath) {
     const sqlite = createSqliteStorage(options.dbPath);
     return { adapter: sqlite, label: sqlite.dbPath };
@@ -61,7 +60,7 @@ export function createStorage(
  * Process-wide StorageAdapter singleton for Next.js App Router server routes.
  * Automatically selects Postgres on Vercel/hosted deployments and SQLite locally.
  */
-export function getStorage(): StorageAdapter {
+export function getStorage(): PostgresStorageAdapter | SqliteStorageAdapter {
   if (isPostgresConfigured()) {
     return getPostgresStorage();
   }
