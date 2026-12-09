@@ -217,7 +217,11 @@ export function TokenTradersArena({
       ...(selected ? [selected] : []),
     ]),
   ];
-  const active = selected ?? winners[0]?.address ?? roster[0];
+  const active =
+    selected ??
+    winners[0]?.address ??
+    topTraders[0]?.address ??
+    roster[0];
   const activeIdx = roster.indexOf(active);
   const trader = topByAddress.get(active);
   const fills = fillsByAddress.get(active) ?? NO_TRADES;

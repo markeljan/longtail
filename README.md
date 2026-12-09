@@ -1,24 +1,21 @@
-# Day in the Trenches — Solana Trench Wrapped & Wallet Dossier
+# Day in the Trenches — Solana Trench Warfare Visualizer & Wallet Journey
 
-**Spotify Wrapped for the Solana Trenches** — an entry for the **Long Tail** hackathon (CoinGecko API × Superteam), **Analytics, Data & Media** track.
+**An art-driven, game-like visual explorer of the Solana Memecoin Trenches** — an entry for the **Long Tail** hackathon (CoinGecko API × Superteam), **Analytics, Data & Media** track.
 
-Day in the Trenches unites **both halves of the CoinGecko Analyst API** — onchain token/pool analytics **and** wallet/trader PnL & trade tapes — on one unified war-room canvas at **[https://dayinthetrenches.xyz](https://dayinthetrenches.xyz)**:
+Day in the Trenches unites **both halves of the CoinGecko Analyst API** (onchain pool/token telemetry, live pool trades, OHLCV, holder curves **and** wallet/trader PnL & trade tapes) with **Pump.fun / FOMO identity enrichment (`x4o2.com`)** inside a bespoke WW1-meets-obsidian visual battlefield at **[https://dayinthetrenches.xyz](https://dayinthetrenches.xyz)**:
 
-- **Personal Wallet Trench Wrapped (`/wallet/[address]` & `/wallet/[address]/[period]`):** Paste any Solana address or click **Connect Wallet (Read-Only)** (Phantom / Solflare / Backpack — zero signature prompts) to generate a **Daily, Weekly, or Monthly Trench Wrapped** deck powered live by CoinGecko Analyst `/wallets/{addr}/pnl`, `/balances`, and `/trades`:
-  - FIFO-matched period P&L with explicit coverage/truncation disclosure, Win Rate, and SOL period benchmark (`/coins/solana/market_chart`).
-  - **Trade-Annotated CoinGecko OHLCV Candlestick Receipts** plotting your exact green **`BUY ▲`** and red **`SELL ▼`** execution markers + **`AVG BUY` / `AVG SELL`** reference lines + Solscan tx links.
-  - **CoinGecko Historical Holder Curves (`/holders_chart`)** paired underneath your worst trade and every token autopsy.
-  - **SPL Bag Audit** separating active holdings from drained/dead dust, deterministic **Trench Callsign & Grade (`S`–`KIA`)**, **Versus #1 Top Trader** comparison, and a dedicated **`1200×630` Wallet OG Card** (`/api/og/wallet/[address]`).
-- **Daily / Weekly / Monthly Market Trench Wrapped (`/` & `/wrapped/[period]`):** Honest UTC period windows (`Daily`, `Weekly`, `Monthly`), interactive 5-card story deck, 3 clickable live sample traders, interactive **SOL 30d Benchmark Chart**, **Launchpad Cohort Survival Curves**, live featured Survivor vs. Casualty **OHLCV Candlestick + Holder Curve** spotlights, **Clone Swarm Watch**, and **Onchain Narrative Rotation** (`/onchain/categories`).
-- **Best & Worst Trench Traders (`/traders`):** Aggregated from CoinGecko Analyst `/top_traders` + `/top_holders` PnL across tracked Solana launchpad tokens, with a published **MEV/wash bot filter**, transparent **0-Buy Insider/Bundler** labeling, and **Trench Casualties** (genuine observed losses) — every row linking straight into that wallet's Wrapped. Optional **x4o2.com** identity enrichment (`fomo.x4o2.com` / `pump.x4o2.com`) activates automatically when `X4O2_API_KEY` is configured and degrades cleanly when absent.
-- **Forensic Token Autopsy (`/token/[address]`) & Launchpad Intelligence (`/launchpad/[slug]`):** On-demand CoinGecko hydration (OHLCV candlesticks, 30d holder curves, Top-30 Token Traders, Top-40 Solana Wallets with PnL), Clone Swarm alerts, SPL mint/freeze security, and resurrected launchpad survival curves across 13 Solana venues.
+- **1. The Trench Map (`/` & `/wrapped/[period]` — `1D` / `1W` / `1M` Spatial Visualizer):** Explore Solana tokens across four topographic battlefield elevation zones laid over bespoke trench warfare artwork — **High Ground (`$1M+`)**, **No Man's Land (`$100K–$1M`)**, **Bonding Trench (`$10K–$100K`)**, and **The Mud Pit (`<$10K` / Drained Rugs)** — with real CoinGecko token icons, live pulsing sonar ripples, dashed amber **Clone Swarm tripwires**, launchpad sector filters, a floating Recon Target HUD, and clickable **Live Top Trader Dog Tags** (`@Aurelius`, `@kv4rl`, etc.).
+- **2. Live Token Traders Battlefield (`/token/[address]`):** Pro-grade **TradingView `lightweight-charts` v5** candlesticks & volume paired with live CoinGecko pool trades (`/api/token/[address]/live` → `/pools/{pool}/trades`), Top-30 Token Traders (`/top_traders`), and batch Pump.fun / FOMO PFPs & `@handles`. Click any trader avatar (or cycle `Prev / Next Trader`) to light up their exact **`BUY ▲ / SELL ▼`** markers and **`Avg Entry / Avg Exit`** price lines on the chart, inspect their PnL Dog Tag, and jump straight into their Wallet Journey.
+- **3. Personal Wallet Trench Journey (`/wallet/[address]` & `/wallet/[address]/[period]`):** Search any Solana wallet or `@pump` / `@fomo` handle, or click **Connect Wallet (Read-Only)** (Phantom / Solflare / Backpack — zero signature prompts) to visualize their chronological experience through the trenches over a command-bunker panorama: real Pump/FOMO PFP + Rank Medal (`S · Field Marshal` → `KIA`), an auto-gliding **Cumulative PnL Elevation Trail** through every win and shell crater, an interactive **Token Battles Constellation**, and TradingView `BUY ▲ / SELL ▼` receipt charts.
+- **4. Trench Command Board (`/traders`) & Collector-Grade OpenGraph Cards:** Soldier Dog-Tag leaderboard of **Commanders vs. Casualties** with MEV/bot filtering, transparent 0-buy insider flags, and six `1200×630` art-backed OG PNG cards featuring live SVG Topography Radars, PnL Elevation Trails, and OHLCV price terrains.
 
 Every number shown across the app and all six `1200×630` OG PNG cards comes strictly from real CoinGecko / GeckoTerminal API responses (and optional `x4o2.com` identities when keyed) — zero fabricated or placeholder metrics.
 
 - **Live Production App:** [https://dayinthetrenches.xyz](https://dayinthetrenches.xyz)
-- **Daily / Weekly / Monthly Market Wrapped:** [https://dayinthetrenches.xyz/wrapped/weekly](https://dayinthetrenches.xyz/wrapped/weekly)
-- **Best & Worst Trench Traders:** [https://dayinthetrenches.xyz/traders](https://dayinthetrenches.xyz/traders)
-- **Sample Live Wallet Wrapped:** [https://dayinthetrenches.xyz/wallet/EHdtPWSEcRNPwDsv78yWauCuJpJveGauaLQso9954Nn1](https://dayinthetrenches.xyz/wallet/EHdtPWSEcRNPwDsv78yWauCuJpJveGauaLQso9954Nn1)
+- **Daily / Weekly / Monthly Trench Map:** [https://dayinthetrenches.xyz/wrapped/weekly](https://dayinthetrenches.xyz/wrapped/weekly)
+- **Trench Command Board (`/traders`):** [https://dayinthetrenches.xyz/traders](https://dayinthetrenches.xyz/traders)
+- **Sample Live Wallet Journey (`@Aurelius`):** [https://dayinthetrenches.xyz/wallet/9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU](https://dayinthetrenches.xyz/wallet/9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU)
+- **Sample Live Token Traders Arena (`$VIDA`):** [https://dayinthetrenches.xyz/token/13qp25B4TbLcFeYY1Rs27mug1fYKDmfCqkzfj9uwpump](https://dayinthetrenches.xyz/token/13qp25B4TbLcFeYY1Rs27mug1fYKDmfCqkzfj9uwpump)
 - **Hackathon brief & judging rules:** [docs/BRIEF.md](docs/BRIEF.md)
 - **Verified endpoint & tier matrix:** [docs/api-matrix.md](docs/api-matrix.md)
 - **Scoring & cohort methodology:** [docs/METHODOLOGY.md](docs/METHODOLOGY.md)
@@ -27,17 +24,17 @@ Every number shown across the app and all six `1200×630` OG PNG cards comes str
 
 ## Screenshots
 
-### 1. War-Room Trench Wrapped Home (`/` — Wallet Lookup, Read-Only Connect, Live Sample Traders & 5-Card Story Deck)
-![War-Room Trench Wrapped Home](docs/screenshots/01-trench-wrapped-home.png)
+### 1. The Trench Map (`/` — `1D / 1W / 1M` Spatial Visualizer, Clone Swarm Tripwires, Recon HUD & Live Top Trader Dog Tags)
+![The Trench Map Visualizer](docs/screenshots/01-trench-wrapped-home.png)
 
-### 2. Personal Wallet Trench Wrapped (`/wallet/[address]` — CoinGecko PnL, Grade Stamp & Trade-Annotated OHLCV Candlesticks)
-![Personal Wallet Trench Wrapped](docs/screenshots/02-wallet-wrapped-dossier.png)
+### 2. Personal Wallet Trench Journey (`/wallet/[address]` — `@Aurelius`, Field Marshal Medal, Command Bunker Backdrop & PnL Patrol Trail)
+![Personal Wallet Trench Journey](docs/screenshots/02-wallet-wrapped-dossier.png)
 
-### 3. Best & Worst Trench Traders (`/traders` — CoinGecko Top Traders, Bot Filter, 0-Buy Insider Flags & Casualties)
-![Best and Worst Trench Traders](docs/screenshots/03-best-worst-traders.png)
+### 3. Trench Command Board (`/traders` — Commanders vs. Casualties Dog Tags, Pump.fun / FOMO Handles & Bot/Insider Filters)
+![Trench Command Board](docs/screenshots/03-best-worst-traders.png)
 
-### 4. Token Forensic Autopsy (`/token/[address]` — OHLCV Candlesticks, CoinGecko Holders Chart & Top Traders)
-![Token Forensic Autopsy](docs/screenshots/04-token-autopsy-charts.png)
+### 4. Live Token Traders Battlefield (`/token/[address]` — TradingView Candlesticks, Trader Avg Entry/Exit Lines & Clickable Live Traders)
+![Live Token Traders Battlefield](docs/screenshots/04-token-autopsy-charts.png)
 
 ---
 

@@ -433,8 +433,12 @@ export function MarketWrappedOgCard({ data }: { data: MarketWrappedData }) {
   ] as const;
 
   const headline = summary.totalTokens
-    ? summary.headline
+    ? `${summary.casualtyRatePct}% of ${formatCount(summary.totalTokens)} Solana launches fell`
     : "Awaiting synced Solana launches";
+  const cleanWindowLabel = data.periodWindowLabel.replace(
+    /^([^·]+)\s*·\s*\1:\s*/i,
+    "$1 · ",
+  );
 
   return (
     <TrenchOgFrame
@@ -465,7 +469,7 @@ export function MarketWrappedOgCard({ data }: { data: MarketWrappedData }) {
               {headline.length > 68 ? `${headline.slice(0, 67)}…` : headline}
             </span>
             <span style={{ fontSize: 18, color: "#94a3b8" }}>
-              {data.periodWindowLabel}
+              {cleanWindowLabel}
             </span>
           </div>
 
@@ -1020,8 +1024,18 @@ export function TokenAutopsyOgCard({ data }: { data: TokenPageData }) {
           : "#94a3b8";
 
   const zone = getTerrainZone(token.marketCapUsd ?? token.fdvUsd);
-  const candles: OhlcvCandle[] =
-    hourlyOhlcv.length >= 4 ? hourlyOhlcv.slice(-40) : dailyOhlcv.slice(-40);
+  const hasSpread = (list: OhlcvCandle[]) => {
+    if (list.length < 4) return false;
+    const vals = list.map((c) => c.close);
+    return Math.max(...vals) > Math.min(...vals);
+  };
+  const candles: OhlcvCandle[] = hasSpread(hourlyOhlcv.slice(-40))
+    ? hourlyOhlcv.slice(-40)
+    : hasSpread(dailyOhlcv.slice(-40))
+      ? dailyOhlcv.slice(-40)
+      : hourlyOhlcv.length >= dailyOhlcv.length
+        ? hourlyOhlcv.slice(-40)
+        : dailyOhlcv.slice(-40);
   const closes = candles.map((c) => c.close);
   const topTrader = data.topTraders?.[0] ?? null;
 

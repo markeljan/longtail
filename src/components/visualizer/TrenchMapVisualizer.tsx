@@ -286,7 +286,12 @@ function collectNodes(data: MarketWrappedData): MapNode[] {
     .slice(0, MAX_NODES);
 }
 
-function zoneFor(mcap: number | null): ZoneId {
+function zoneFor(node: MapNode): ZoneId {
+  // Drained or severely rugged pools belong in the Mud Pit regardless of stale FDV.
+  if (node.verdict === "rug" || (node.reserveUsd !== null && node.reserveUsd < 500)) {
+    return "mud";
+  }
+  const mcap = node.mcapUsd;
   if (mcap === null || mcap < 10_000) return "mud";
   if (mcap < 100_000) return "trench";
   if (mcap < 1_000_000) return "nml";
@@ -310,7 +315,7 @@ function layoutNodes(nodes: MapNode[]): PlacedNode[] {
   const placed: PlacedNode[] = [];
   for (const z of ZONES) {
     const members = nodes
-      .filter((n) => zoneFor(n.mcapUsd) === z.id)
+      .filter((n) => zoneFor(n) === z.id)
       .sort(
         (a, b) =>
           sectorRank(a.launchpadSlug) - sectorRank(b.launchpadSlug) ||
@@ -545,7 +550,17 @@ export function TrenchMapVisualizer({ data }: { data: MarketWrappedData }) {
   const defaultFocus = useMemo(() => {
     const survivor = data.featuredSurvivor?.tokenAddress;
     if (survivor && placed.some((n) => n.address === survivor)) return survivor;
-    const best = [...placed].sort((a, b) => (b.mcapUsd ?? 0) - (a.mcapUsd ?? 0))[0];
+    const validIcon = (n: PlacedNode) =>
+      Boolean(n.imageUrl && /^https?:\/\//i.test(n.imageUrl) && !n.imageUrl.endsWith("missing.png"));
+    const bestSurvivorWithIcon = placed
+      .filter((n) => n.verdict === "survivor" && (n.reserveUsd ?? 0) >= 1_000 && validIcon(n))
+      .sort((a, b) => b.volume24hUsd - a.volume24hUsd)[0];
+    if (bestSurvivorWithIcon) return bestSurvivorWithIcon.address;
+    const bestSurvivor = placed
+      .filter((n) => n.verdict === "survivor" && (n.reserveUsd ?? 0) >= 1_000)
+      .sort((a, b) => b.volume24hUsd - a.volume24hUsd)[0];
+    if (bestSurvivor) return bestSurvivor.address;
+    const best = [...placed].sort((a, b) => b.volume24hUsd - a.volume24hUsd)[0];
     return best?.address ?? null;
   }, [data.featuredSurvivor, placed]);
   const [focusedAddress, setFocusedAddress] = useState<string | null>(null);
@@ -958,8 +973,8 @@ function buildDogTags(data: MarketWrappedData): DogTag[] {
     tags.push({
       address: w.address,
       handle: id ? `@${sanitizeDisplayText(id.handle)}` : sanitizeDisplayText(w.label) || shortAddress(w.address),
-      avatarUrl: id?.avatarUrl ?? null,
-      source: id?.source ?? null,
+      avatarUrl: w.avatarUrl ?? id?.avatarUrl ?? null,
+      source: w.source ?? id?.source ?? null,
       pnlUsd: w.pnlUsd,
       sublabel: sanitizeDisplayText(w.sublabel),
     });

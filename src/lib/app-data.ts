@@ -443,7 +443,9 @@ export const getTokenPageData = cache(
     let tradersRow = initialTradersRow;
 
     const tier = detectApiTier();
-    const needsOhlcv = dailyOhlcv.length === 0;
+    const needsDailyOhlcv = dailyOhlcv.length < 2;
+    const needsHourlyOhlcv = hourlyOhlcv.length < 4;
+    const needsOhlcv = needsDailyOhlcv || needsHourlyOhlcv;
     const needsHoldersChart = tier === "analyst" && !holdersRow;
     const needsTopTraders = tier === "analyst" && !tradersRow;
     const storedHolders = token.securityAndHolders?.topHoldersDetailed ?? null;
@@ -471,12 +473,12 @@ export const getTokenPageData = cache(
           freshTraders,
           freshTopHolders,
         ] = await Promise.all([
-          needsOhlcv
+          needsDailyOhlcv
             ? client
                 .fetchPoolOhlcv(token.poolAddress, "day", 90)
                 .catch(() => [] as OhlcvCandle[])
             : Promise.resolve(dailyOhlcv),
-          needsOhlcv
+          needsHourlyOhlcv
             ? client
                 .fetchPoolOhlcv(token.poolAddress, "hour", 168)
                 .catch(() => [] as OhlcvCandle[])
@@ -497,13 +499,13 @@ export const getTokenPageData = cache(
         ]);
 
         const persistOps: Promise<void>[] = [];
-        if (needsOhlcv && freshDay.length > 0) {
+        if (needsDailyOhlcv && freshDay.length > 0) {
           dailyOhlcv = freshDay;
           persistOps.push(
             storage.upsertOhlcvCandles(token.poolAddress, "day", freshDay),
           );
         }
-        if (needsOhlcv && freshHour.length > 0) {
+        if (needsHourlyOhlcv && freshHour.length > 0) {
           hourlyOhlcv = freshHour;
           persistOps.push(
             storage.upsertOhlcvCandles(token.poolAddress, "hour", freshHour),

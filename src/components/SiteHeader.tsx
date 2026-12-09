@@ -46,8 +46,12 @@ export function TrenchAvatar({
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const cleaned = label.replace(/^[@$]+/, "").trim();
-  const monogram = (cleaned.slice(0, 2) || "?").toUpperCase();
-  const showImage = Boolean(src) && failedSrc !== src;
+  const monogram = (cleaned.slice(0, 3) || "?").toUpperCase();
+  const safeSrc =
+    src && /^https?:\/\//i.test(src.trim()) && !/missing\.png$/i.test(src.trim())
+      ? src.trim()
+      : null;
+  const showImage = Boolean(safeSrc) && failedSrc !== safeSrc;
 
   return (
     <span
@@ -56,7 +60,7 @@ export function TrenchAvatar({
       {showImage ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={src as string}
+          src={safeSrc as string}
           alt=""
           loading="lazy"
           decoding="async"
@@ -64,11 +68,11 @@ export function TrenchAvatar({
           draggable={false}
           ref={(el) => {
             // The image may fail before hydration attaches onError.
-            if (el && el.complete && el.naturalWidth === 0 && src) {
-              setFailedSrc(src);
+            if (el && el.complete && el.naturalWidth === 0 && safeSrc) {
+              setFailedSrc(safeSrc);
             }
           }}
-          onError={() => setFailedSrc(src ?? null)}
+          onError={() => setFailedSrc(safeSrc ?? null)}
           className="size-full object-cover"
         />
       ) : (
