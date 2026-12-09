@@ -1,66 +1,62 @@
 import type { Metadata } from "next";
-import { SimulationShell } from "@/components/sim/SimulationShell";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { getDashboardData } from "@/lib/app-data";
+import { MarketWrappedView } from "@/components/wrapped/MarketWrappedView";
+import { getMarketWrappedData } from "@/lib/app-data";
 
 export const revalidate = 21600;
-const description =
-  "Replay Solana launches by UTC launch time and inspect the survivors, rugged pools and duplicate tickers in synced CoinGecko and GeckoTerminal snapshots.";
+
+const DESCRIPTION =
+  "Solana Trench Wrapped & Wallet Dossier: daily, weekly, and monthly launchpad survival rates, copycat clone swarms, candlestick receipts, and best & worst traders powered by CoinGecko API & GeckoTerminal.";
+
 export const metadata: Metadata = {
   title: {
-    absolute: "A Day in the Trenches — Solana Launchpad Survival Replay",
+    absolute: "Day in the Trenches — Solana Trench Wrapped & Wallet Dossier",
   },
-  description,
+  description: DESCRIPTION,
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     url: "/",
-    siteName: "Launchpad Survival",
-    title: "A Day in the Trenches — Solana Launchpad Survival Replay",
-    description,
+    siteName: "Day in the Trenches",
+    title: "Day in the Trenches — Solana Trench Wrapped & Wallet Dossier",
+    description: DESCRIPTION,
     images: [
       {
-        url: "/api/og/cohort/latest",
+        url: "/api/og/wrapped/weekly",
         width: 1200,
         height: 630,
         type: "image/png",
-        alt: "A Day in the Trenches — Live Solana Launchpad Survival Report Card",
+        alt: "Day in the Trenches — Weekly Solana Trench Wrapped Card",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "A Day in the Trenches — Solana Launchpad Survival Replay",
-    description,
+    title: "Day in the Trenches — Solana Trench Wrapped & Wallet Dossier",
+    description: DESCRIPTION,
     images: [
       {
-        url: "/api/og/cohort/latest",
+        url: "/api/og/wrapped/weekly",
         width: 1200,
         height: 630,
-        alt: "A Day in the Trenches — Live Solana Launchpad Survival Report Card",
+        alt: "Day in the Trenches — Weekly Solana Trench Wrapped Card",
       },
     ],
   },
 };
 
 export default async function HomePage() {
-  const data = await getDashboardData();
+  const data = await getMarketWrappedData("weekly");
   return (
     <>
       <SiteHeader
         solPriceUsd={data.solPriceUsd}
         asOfIso={data.asOfIso}
-        tokenDirectory={data.tokenDirectory}
+        activeNav="wrapped"
       />
-      <main className="mx-auto max-w-[1400px] space-y-6 px-4 pt-5 sm:px-6 lg:px-8">
-        <SimulationShell
-          tokens={data.trenchTokens}
-          rows={data.launchpadTrenchRows}
-          summary={data.trenchSummary}
-          swarms={data.copycatSwarms}
-          formula={data.formulaSpec}
-        />
+      <main className="mx-auto max-w-[1400px] px-4 pt-6 sm:px-6 lg:px-8">
+        <MarketWrappedView data={data} />
       </main>
       <SiteFooter />
     </>

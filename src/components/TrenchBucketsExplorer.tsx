@@ -11,7 +11,7 @@ import {
   type TrenchVerdict,
 } from "@/lib/scoring/trench";
 import { CoinGeckoAttribution } from "./CoinGeckoAttribution";
-import { formatPct, formatUsd, shortAddress } from "./Formatters";
+import { formatPct, formatSymbol, formatUsd, shortAddress } from "./Formatters";
 
 const verdictColors = {
   survivor: "text-status-thriving",
@@ -57,7 +57,7 @@ export function TrenchStats({
   ] as const;
   return (
     <div className="space-y-2">
-      <dl className="grid grid-cols-2 gap-px bg-border-hairline sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px border border-border-hairline bg-border-hairline sm:grid-cols-4">
         {stats.map(([label, value, color]) => (
           <div
             key={label}
@@ -87,13 +87,13 @@ export function TrenchStats({
 
 export function SwarmDetails({ swarm }: { swarm: CopycatSwarm }) {
   return (
-    <details className="min-w-0 border-b border-border-hairline bg-bg-surface">
+    <details className="min-w-0 border border-border-hairline bg-bg-surface">
       <summary className="cursor-pointer list-none p-4 hover:bg-bg-elevated">
         <span className="flex items-center justify-between gap-3">
           <strong className="break-all font-display text-xl">
-            ${swarm.displaySymbol}
+            {formatSymbol(swarm.displaySymbol)}
           </strong>
-          <span className="inline-flex items-center gap-1 text-xs text-accent-amber">
+          <span className="inline-flex items-center gap-1 font-numeric text-xs text-accent-amber">
             {swarm.tokens.filter((t) => t.isCopycat).length} clones{" "}
             <ChevronDown size={14} />
           </span>
@@ -103,7 +103,7 @@ export function SwarmDetails({ swarm }: { swarm: CopycatSwarm }) {
           {formatUsd(swarm.totalVolume24hUsd)} volume
         </span>
       </summary>
-      <ul className="divide-y divide-border-hairline px-4">
+      <ul className="divide-y divide-border-hairline border-t border-border-hairline px-4">
         {swarm.tokens.map((t) => (
           <li key={t.tokenAddress}>
             <Link
@@ -131,9 +131,11 @@ type Bucket = (typeof tabs)[number];
 export function TrenchBucketsExplorer({
   tokens,
   swarms,
+  heading = "What Happened in the Trenches",
 }: {
   tokens: TrenchToken[];
   swarms: CopycatSwarm[];
+  heading?: string;
 }) {
   const [tab, setTab] = useState<Bucket>("Rugs");
   const [expanded, setExpanded] = useState(false);
@@ -153,11 +155,12 @@ export function TrenchBucketsExplorer({
   const limit = expanded ? undefined : 12;
   return (
     <section className="space-y-4">
-      <h2 className="font-display text-3xl font-semibold">
-        What Happened in the Trenches
+      <h2 className="font-display text-3xl font-semibold uppercase tracking-wide">
+        {heading}
       </h2>
       <div
         className="flex flex-wrap gap-1 border-b border-border-strong"
+        role="group"
         aria-label="Outcome filters"
       >
         {tabs.map((name) => (
@@ -169,7 +172,11 @@ export function TrenchBucketsExplorer({
               setTab(name);
               setExpanded(false);
             }}
-            className={`px-3 py-2 text-sm ${tab === name ? "bg-accent-amber font-semibold text-bg-canvas" : "text-text-secondary hover:bg-bg-elevated"}`}
+            className={`border-b-2 px-3 py-2 text-sm transition-colors ${
+              tab === name
+                ? "border-accent-amber bg-accent-amber font-semibold text-bg-canvas"
+                : "border-transparent text-text-secondary hover:bg-bg-elevated"
+            }`}
           >
             {name} ({count(name)}
             {name === "Copycats" && " swarms"})
@@ -187,16 +194,16 @@ export function TrenchBucketsExplorer({
           ))}
         </div>
       ) : (
-        <ul className="divide-y divide-border-hairline">
+        <ul className="divide-y divide-border-hairline border border-border-hairline bg-bg-surface">
           {groups[tab].slice(0, limit).map((t) => (
             <li key={t.tokenAddress}>
               <Link
                 href={`/token/${t.tokenAddress}`}
-                className="grid items-center gap-2 px-2 py-3.5 hover:bg-bg-elevated md:grid-cols-[minmax(0,1fr)_9rem_9rem_auto]"
+                className="grid items-center gap-2 px-3 py-3.5 hover:bg-bg-elevated md:grid-cols-[minmax(0,1fr)_9rem_9rem_auto]"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <strong className="break-all">${t.symbol}</strong>
+                    <strong className="break-all">{formatSymbol(t.symbol)}</strong>
                     <span className="text-xs text-text-secondary">
                       {t.launchpadName}
                     </span>
@@ -224,7 +231,7 @@ export function TrenchBucketsExplorer({
         <button
           type="button"
           onClick={() => setExpanded(!expanded)}
-          className="border border-border-strong px-4 py-2 text-sm hover:border-accent-amber"
+          className="border border-border-strong bg-bg-surface px-4 py-2 text-sm hover:border-accent-amber hover:text-accent-amber"
         >
           {expanded ? "Show top 12" : `Show all ${count(tab)}`}
         </button>

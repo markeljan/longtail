@@ -28,9 +28,9 @@ const SITE_URL =
   process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||
   "https://dayinthetrenches.xyz";
 
-const SITE_NAME = "A Day in the Trenches — Launchpad Survival";
+const SITE_NAME = "Day in the Trenches — Solana Trench Wrapped & Wallet Dossier";
 const SITE_DESCRIPTION =
-  "Watch a 24-hour Solana launchpad survival replay, inspect rugs, duplicate-ticker copycat swarms, dead pools, and rare survivors powered by real CoinGecko API & GeckoTerminal data.";
+  "Daily, weekly, and monthly Solana Trench Wrapped, personal wallet PnL dossiers, launchpad survival rates, copycat swarms, and best & worst traders powered by CoinGecko API & GeckoTerminal.";
 
 export const viewport: Viewport = {
   themeColor: "#0d100d",
@@ -41,15 +41,16 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  applicationName: "Launchpad Survival",
+  applicationName: "Day in the Trenches",
   title: {
     default: SITE_NAME,
-    template: "%s — Launchpad Survival",
+    template: "%s — Day in the Trenches",
   },
   description: SITE_DESCRIPTION,
   keywords: [
     "Solana",
-    "Solana trenches",
+    "Solana Trench Wrapped",
+    "Solana wallet PnL",
     "launchpad survival",
     "Pump.fun",
     "PumpSwap",
@@ -61,8 +62,8 @@ export const metadata: Metadata = {
     "GeckoTerminal",
     "onchain analytics",
   ],
-  authors: [{ name: "Launchpad Survival" }],
-  creator: "Launchpad Survival",
+  authors: [{ name: "Day in the Trenches" }],
+  creator: "Day in the Trenches",
   alternates: {
     canonical: "/",
   },
@@ -89,16 +90,16 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: SITE_URL,
-    siteName: "Launchpad Survival",
+    siteName: "Day in the Trenches",
     title: SITE_NAME,
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/api/og/cohort/latest",
+        url: "/api/og/wrapped/weekly",
         width: 1200,
         height: 630,
         type: "image/png",
-        alt: "A Day in the Trenches — Live Solana Launchpad Survival Report Card",
+        alt: "Day in the Trenches — Solana Trench Wrapped Card",
       },
     ],
   },
@@ -108,10 +109,10 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/api/og/cohort/latest",
+        url: "/api/og/wrapped/weekly",
         width: 1200,
         height: 630,
-        alt: "A Day in the Trenches — Live Solana Launchpad Survival Report Card",
+        alt: "Day in the Trenches — Solana Trench Wrapped Card",
       },
     ],
   },
@@ -121,7 +122,7 @@ const JSON_LD = {
   "@context": "https://schema.org",
   "@type": "WebApplication",
   name: SITE_NAME,
-  alternateName: "Launchpad Survival",
+  alternateName: "Day in the Trenches",
   url: SITE_URL,
   applicationCategory: "FinanceApplication",
   operatingSystem: "Web",
@@ -129,7 +130,7 @@ const JSON_LD = {
   isAccessibleForFree: true,
   provider: {
     "@type": "Organization",
-    name: "Launchpad Survival",
+    name: "Day in the Trenches",
     url: SITE_URL,
   },
 };
@@ -144,7 +145,7 @@ export default function RootLayout({
       lang="en"
       className={`${oswald.variable} ${publicSans.variable} ${martianMono.variable} dark`}
     >
-      <body className="min-h-screen bg-bg-canvas text-text-primary antialiased overflow-x-clip">
+      <body className="min-h-screen overflow-x-clip bg-bg-canvas text-text-primary antialiased">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
