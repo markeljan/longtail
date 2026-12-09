@@ -422,8 +422,9 @@ export function MarketWrappedOgCard({ data }: { data: MarketWrappedData }) {
         ? data.solChart?.returnPct7d
         : data.solChart?.returnPct30d;
 
-  const periodTag =
-    data.period === "daily" ? "1D" : data.period === "weekly" ? "1W" : "1M";
+  const badgeLabel = data.selectedDay
+    ? `DAY DISPATCH · ${data.selectedDay}`
+    : "DAILY TRENCH VISUALIZER";
 
   const stats = [
     ["SURVIVORS", counts.survivor, "#4ade80"],
@@ -442,9 +443,9 @@ export function MarketWrappedOgCard({ data }: { data: MarketWrappedData }) {
 
   return (
     <TrenchOgFrame
-      badge={`${periodTag} TRENCH VISUALIZER`}
+      badge={badgeLabel}
       badgeColor="#4ade80"
-      dateLabel={`${data.asOfIso?.slice(0, 10) ?? "SOLANA"} · ${formatCount(data.allTrackedTokenCount)} TRACKED`}
+      dateLabel={`${data.selectedDay ?? data.asOfIso?.slice(0, 10) ?? "SOLANA"} · ${formatCount(data.allTrackedTokenCount)} TRACKED`}
     >
       <div style={{ display: "flex", gap: 24, alignItems: "stretch" }}>
         {/* Left Hero Column */}
@@ -571,7 +572,7 @@ export function MarketWrappedOgCard({ data }: { data: MarketWrappedData }) {
             color: "#f87171",
           },
           {
-            label: `SOL ${periodTag} BENCHMARK`,
+            label: "SOL 24H BENCHMARK",
             val:
               solReturn !== null && solReturn !== undefined
                 ? formatPct(solReturn, { signed: true })
@@ -683,9 +684,9 @@ export function WalletWrappedOgCard({
 
   return (
     <TrenchOgFrame
-      badge={`${period.toUpperCase()} TRENCH JOURNEY`}
+      badge={data.selectedDay ? `DAY JOURNEY · ${data.selectedDay}` : "DAILY TRENCH JOURNEY"}
       badgeColor={rankMeta.color}
-      dateLabel={data.asOfIso.slice(0, 10)}
+      dateLabel={data.selectedDay ?? data.asOfIso.slice(0, 10)}
     >
       {/* Top Identity & Rank Medal */}
       <div
@@ -781,7 +782,7 @@ export function WalletWrappedOgCard({
                     : "#f87171",
               },
               {
-                label: "PERIOD MATCHED PNL",
+                label: "DAY MATCHED PNL",
                 value: formatSignedUsd(periodStats.matchedPnlUsd),
                 color: pnlPositive ? "#4ade80" : "#f87171",
               },
@@ -898,7 +899,7 @@ export function TraderBoardOgCard({
 
   return (
     <TrenchOgFrame
-      badge={`${period.toUpperCase()} COMMAND BOARD`}
+      badge={board.selectedDay ? `COMMAND BOARD · ${board.selectedDay}` : "DAILY COMMAND BOARD"}
       badgeColor="#4ade80"
       dateLabel={`${board.seedTokenCount} SECTORS · ${board.candidateWalletCount} WALLETS`}
     >

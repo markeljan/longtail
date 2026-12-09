@@ -3,21 +3,20 @@ import {
   MarketWrappedOgCard,
   OG_CACHE_HEADERS,
 } from "@/components/og/TrenchOgCards";
-import { getMarketWrappedData } from "@/lib/app-data";
-import { isWrappedPeriod } from "@/lib/contracts";
+import { getMarketDayData, getMarketWrappedData } from "@/lib/app-data";
+import { isIsoDay } from "@/lib/contracts";
 
 export const runtime = "nodejs";
 export const revalidate = 21600;
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ period: string }> },
-) {
-  const { period } = await params;
-  if (!isWrappedPeriod(period)) {
-    return new Response("Invalid Wrapped period", { status: 400 });
-  }
-  const data = await getMarketWrappedData(period);
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const rawDay = url.searchParams.get("day");
+  const day = rawDay && isIsoDay(rawDay) ? rawDay : null;
+  const data =
+    (await getMarketDayData(day)) ??
+    (await getMarketDayData()) ??
+    (await getMarketWrappedData("daily"));
   return new ImageResponse(<MarketWrappedOgCard data={data} />, {
     width: 1200,
     height: 630,

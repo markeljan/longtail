@@ -20,18 +20,15 @@ export function SiteFooter() {
           aria-label="Footer"
           className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-text-secondary [&_a:hover]:text-accent-amber"
         >
-          <Link href="/">Home</Link>
-          <Link href="/wrapped/daily">Daily Wrapped</Link>
-          <Link href="/wrapped/weekly">Weekly Wrapped</Link>
-          <Link href="/wrapped/monthly">Monthly Wrapped</Link>
-          <Link href="/traders">Best &amp; Worst Traders</Link>
+          <Link href="/">Today&apos;s Trench Map</Link>
+          <Link href="/traders">Command Board</Link>
           <Link href="/launchpad/pump-fun">Launchpads</Link>
           <a
-            href="/api/og/wrapped/weekly"
+            href="/api/og/wrapped/daily"
             target="_blank"
             rel="noopener noreferrer"
           >
-            Weekly Card PNG
+            Daily Card PNG
           </a>
         </nav>
       </div>

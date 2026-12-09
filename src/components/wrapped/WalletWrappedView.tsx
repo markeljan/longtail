@@ -30,6 +30,7 @@ import {
   shortAddress,
 } from "../Formatters";
 import { ShareCardPreview } from "../ShareCardPreview";
+import { TrenchDayPicker } from "../TrenchDayPicker";
 import { ProPriceChart, preciseUsd } from "../charts/ProPriceChart";
 import { SolBenchmarkChart } from "../charts/SolBenchmarkChart";
 import { FieldAvatar } from "../visualizer/TokenTradersArena";
@@ -38,7 +39,6 @@ import {
   WalletJourneyVisualizer,
 } from "../visualizer/WalletJourneyVisualizer";
 import {
-  buildWalletWrappedPath,
   removeRecentWallet,
   saveRecentWallet,
   useRecentWallets,
@@ -71,11 +71,6 @@ const rank: Record<TrenchGrade, { label: string; halo: string }> = {
     halo: "border-rose-500 text-rose-200 shadow-[0_0_30px_#f43f5e70]",
   },
 };
-const periods = [
-  ["daily", "1D"],
-  ["weekly", "1W"],
-  ["monthly", "1M"],
-] as const;
 const panel =
   "min-w-0 rounded-2xl border border-slate-700/70 bg-[#0b111b] p-4 sm:p-5";
 
@@ -104,8 +99,15 @@ export function WalletWrappedView({
   const stats = data?.periodStats;
   const grade = data?.analystKeyAvailable ? data.archetype.grade : null;
   const medal = grade ? rank[grade] : null;
-  const pagePath = buildWalletWrappedPath(walletAddress, period);
-  const imagePath = `/api/og/wallet/${walletAddress}?period=${period}`;
+  const latestDay = data?.readyDays?.[data.readyDays.length - 1]?.date ?? null;
+  const activeDay = data?.selectedDay ?? latestDay;
+  const isPastDay = Boolean(activeDay && latestDay && activeDay !== latestDay);
+  const pagePath = isPastDay
+    ? `/wallet/${walletAddress}?day=${encodeURIComponent(activeDay as string)}`
+    : `/wallet/${walletAddress}`;
+  const imagePath = activeDay
+    ? `/api/og/wallet/${walletAddress}?day=${encodeURIComponent(activeDay)}`
+    : `/api/og/wallet/${walletAddress}`;
   const profileLink = identity?.profileUrl;
   const pumpXHandle =
     identity?.source === "pump"
@@ -121,10 +123,10 @@ export function WalletWrappedView({
   return (
     <div className="min-w-0 space-y-5 pb-8">
       <section
-        className="relative isolate min-w-0 overflow-hidden rounded-3xl border border-slate-700 bg-[#070a10]"
+        className="relative isolate min-w-0 rounded-3xl border border-slate-700 bg-[#070a10]"
         aria-label="Trench Commander Profile"
       >
-        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-[url('/art/trench-command-bunker.webp')] bg-cover bg-center">
+        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 overflow-hidden rounded-t-3xl bg-[url('/art/trench-command-bunker.webp')] bg-cover bg-center">
           {identity?.bannerUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -214,23 +216,13 @@ export function WalletWrappedView({
               <ExternalLink className="shrink-0" size={11} />
             </a>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <nav
-              aria-label="Wallet time period"
-              className="flex gap-1 rounded-lg border border-slate-700 bg-black/40 p-1"
-            >
-              {periods.map(([value, label]) => (
-                <Link
-                  key={value}
-                  href={buildWalletWrappedPath(walletAddress, value)}
-                  prefetch={false}
-                  aria-current={period === value ? "page" : undefined}
-                  className="rounded px-3 py-1.5 font-numeric text-xs text-slate-300 hover:text-white aria-[current=page]:bg-emerald-400/20 aria-[current=page]:text-emerald-200"
-                >
-                  {label}
-                </Link>
-              ))}
-            </nav>
+          <div className="relative z-30 flex flex-wrap items-center justify-between gap-3">
+            <TrenchDayPicker
+              selectedDay={data?.selectedDay}
+              readyDays={data?.readyDays}
+              routeMode="wallet"
+              walletAddress={walletAddress}
+            />
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -264,7 +256,7 @@ export function WalletWrappedView({
                   "All-Time Realized PnL",
                   formatSignedUsd(data.allTimePnl.totalRealizedPnlUsd),
                 ],
-                ["Period Matched PnL", formatSignedUsd(stats.matchedPnlUsd)],
+                ["Day Matched PnL", formatSignedUsd(stats.matchedPnlUsd)],
                 ["Portfolio Value", formatUsd(data.portfolio.totalValueUsd)],
                 ["Win Rate", formatPct(stats.winRatePct)],
                 [

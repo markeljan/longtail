@@ -7,7 +7,6 @@ import type {
   LaunchpadSlug,
   MarketWrappedData,
   TraderBoardRow,
-  WrappedPeriod,
 } from "@/lib/contracts";
 import type { TrenchToken, TrenchVerdict } from "@/lib/scoring/trench";
 import {
@@ -21,6 +20,7 @@ import {
 } from "../Formatters";
 import { GlobalTokenSearch } from "../GlobalTokenSearch";
 import { TrenchAvatar, WalletConnectButton } from "../SiteHeader";
+import { TrenchDayPicker } from "../TrenchDayPicker";
 import { CoinGeckoAttribution } from "../CoinGeckoAttribution";
 
 /* ── Map model ─────────────────────────────────────────────────────── */
@@ -105,12 +105,6 @@ const VERDICT_FILTERS: ReadonlyArray<{ id: VerdictFilter; label: string }> = [
   { id: "survivor", label: "Survivors" },
   { id: "rug", label: "Rugs" },
   { id: "copycat", label: "Copycats" },
-];
-
-const PERIOD_TABS: ReadonlyArray<{ id: WrappedPeriod; label: string; href: string }> = [
-  { id: "daily", label: "1D", href: "/wrapped/daily" },
-  { id: "weekly", label: "1W", href: "/wrapped/weekly" },
-  { id: "monthly", label: "1M", href: "/wrapped/monthly" },
 ];
 
 const VERDICT_STYLE: Record<
@@ -631,26 +625,12 @@ export function TrenchMapVisualizer({ data }: { data: MarketWrappedData }) {
         <div className="relative flex min-h-[560px] flex-col lg:min-h-[640px] lg:pr-[356px]">
           {/* Top HUD row */}
           <div className="relative z-30 flex flex-wrap items-start gap-2 p-3 sm:p-4">
-            <div className="glass-hud flex min-w-0 flex-wrap items-center gap-2 rounded-xl p-1.5 pr-3">
-              <nav aria-label="Wrapped timeframe" className="flex rounded-lg bg-black/30 p-0.5">
-                {PERIOD_TABS.map((tab) => {
-                  const active = data.period === tab.id;
-                  return (
-                    <Link
-                      key={tab.id}
-                      href={tab.href}
-                      aria-current={active ? "page" : undefined}
-                      className={`rounded-md px-2.5 py-1 font-numeric text-[11px] font-semibold transition-colors ${
-                        active
-                          ? "bg-accent-emerald text-bg-canvas"
-                          : "text-text-secondary hover:text-text-primary"
-                      }`}
-                    >
-                      {tab.label}
-                    </Link>
-                  );
-                })}
-              </nav>
+            <div className="glass-hud flex min-w-0 flex-wrap items-center gap-2.5 rounded-xl p-1.5 pr-3">
+              <TrenchDayPicker
+                selectedDay={data.selectedDay}
+                readyDays={data.readyDays}
+                routeMode="map"
+              />
               <p className="font-numeric text-[11px] text-text-secondary">
                 <span className="text-accent-emerald">{formatCount(summary.counts.survivor)} Survivors</span>
                 <span className="text-text-muted"> · </span>
@@ -662,7 +642,7 @@ export function TrenchMapVisualizer({ data }: { data: MarketWrappedData }) {
 
             <div className="flex w-full min-w-0 items-center gap-2 xl:ml-auto xl:w-auto xl:flex-1 xl:justify-end">
               <GlobalTokenSearch className="min-w-0 flex-1 xl:max-w-sm" />
-              <WalletConnectButton period={data.period} />
+              <WalletConnectButton period="daily" />
             </div>
           </div>
 

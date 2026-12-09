@@ -111,7 +111,6 @@ function detectSolanaProvider(): SolanaInjectedProvider | null {
 
 /** Read-only Phantom / Solflare / Backpack connect that routes to the wallet journey. */
 export function WalletConnectButton({
-  period = "weekly",
   className = "",
 }: {
   period?: WrappedPeriod;
@@ -139,9 +138,7 @@ export function WalletConnectButton({
         return;
       }
       setStatus("idle");
-      router.push(
-        period === "weekly" ? `/wallet/${pubkey}` : `/wallet/${pubkey}/${period}`,
-      );
+      router.push(`/wallet/${pubkey}`);
     } catch {
       setStatus("error");
       window.setTimeout(() => setStatus("idle"), 3200);

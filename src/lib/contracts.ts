@@ -1160,9 +1160,50 @@ export interface FeaturedTradeChartReceipt {
   } | null;
 }
 
+export interface ReadyDayEntry {
+  /** UTC date key `YYYY-MM-DD`. */
+  date: string;
+  tokenCount: number;
+  survivorsCount: number;
+  rugsCount: number;
+  copycatsCount: number;
+}
+
+/** Validates a calendar UTC day string `YYYY-MM-DD`. */
+export function isIsoDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const ms = Date.parse(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(ms)) return false;
+  return new Date(ms).toISOString().slice(0, 10) === value;
+}
+
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/** Formats `2026-12-09` → `Dec 9, 2026` deterministically in UTC. */
+export function formatIsoDayLabel(isoDay: string): string {
+  if (!isIsoDay(isoDay)) return isoDay;
+  const [y, m, d] = isoDay.split("-").map(Number);
+  return `${SHORT_MONTHS[(m ?? 1) - 1]} ${d}, ${y}`;
+}
+
 export interface WalletWrappedData {
   walletAddress: string;
   period: WrappedPeriod;
+  selectedDay?: string | null;
+  readyDays?: ReadyDayEntry[];
   asOfIso: string;
   analystKeyAvailable: boolean;
   x4o2Identity: X4o2TraderIdentity | null;
@@ -1211,6 +1252,8 @@ export interface TraderBoardRow {
 
 export interface TraderBoardSnapshot {
   period: WrappedPeriod;
+  selectedDay?: string | null;
+  readyDays?: ReadyDayEntry[];
   asOfIso: string;
   windowLabel: string;
   scopeDescription: string;
@@ -1246,6 +1289,8 @@ export interface FeaturedTokenSpotlight {
 
 export interface MarketWrappedData {
   period: WrappedPeriod;
+  selectedDay?: string | null;
+  readyDays?: ReadyDayEntry[];
   asOfIso: string | null;
   solPriceUsd: number | null;
   tierReport: TierCapabilityReport;

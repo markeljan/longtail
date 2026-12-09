@@ -6,7 +6,6 @@ import type {
   FeaturedTokenSpotlight,
   MarketWrappedData,
   OhlcvCandle,
-  WrappedPeriod,
 } from "@/lib/contracts";
 import type { TrenchToken, TrenchVerdict } from "@/lib/scoring/trench";
 import { CoinGeckoAttribution } from "../CoinGeckoAttribution";
@@ -20,12 +19,6 @@ import {
 import { ShareCardPreview } from "../ShareCardPreview";
 import { TrenchAvatar } from "../SiteHeader";
 import { TrenchMapVisualizer } from "../visualizer/TrenchMapVisualizer";
-
-const PERIOD_LABEL: Readonly<Record<WrappedPeriod, string>> = {
-  daily: "Daily",
-  weekly: "Weekly",
-  monthly: "Monthly",
-};
 
 interface DuelSide {
   address: string;
@@ -109,7 +102,7 @@ export function MarketWrappedView({ data }: { data: MarketWrappedData }) {
   return (
     <div className="space-y-6">
       <h1 className="sr-only">
-        {PERIOD_LABEL[data.period]} Solana Trench Wrapped — {data.periodWindowLabel}
+        Day in the Trenches — {data.periodWindowLabel}
       </h1>
 
       <TrenchMapVisualizer data={data} />
@@ -246,10 +239,20 @@ export function MarketWrappedView({ data }: { data: MarketWrappedData }) {
       {/* 3 · Share card + attribution */}
       <section aria-label="Share card" className="space-y-3">
         <ShareCardPreview
-          title={`${PERIOD_LABEL[data.period]} Trench Wrapped Card`}
+          title="Day in the Trenches Share Card"
           subtitle={data.periodWindowLabel}
-          imagePath={`/api/og/wrapped/${data.period}`}
-          pagePath={data.period === "weekly" ? "/" : `/wrapped/${data.period}`}
+          imagePath={
+            data.selectedDay
+              ? `/api/og/day/${data.selectedDay}`
+              : "/api/og/wrapped/daily"
+          }
+          pagePath={
+            data.selectedDay &&
+            data.readyDays &&
+            data.readyDays[data.readyDays.length - 1]?.date !== data.selectedDay
+              ? `/day/${data.selectedDay}`
+              : "/"
+          }
           xShareText={summary.xRecapText}
         />
         <CoinGeckoAttribution variant="inline" className="rounded-xl border border-white/[0.06]" />

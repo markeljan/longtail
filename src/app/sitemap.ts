@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getSitemapTokens } from "@/lib/app-data";
+import { getReadyDays, getSitemapTokens } from "@/lib/app-data";
 import { SOLANA_LAUNCHPADS } from "@/lib/contracts";
 
 export const revalidate = 21600;
@@ -18,24 +18,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 1.0,
     },
     {
-      url: `${SITE_URL}/wrapped/daily`,
-      lastModified: now,
-      changeFrequency: "hourly",
-      priority: 0.9,
-    },
-    {
-      url: `${SITE_URL}/wrapped/weekly`,
-      lastModified: now,
-      changeFrequency: "hourly",
-      priority: 0.9,
-    },
-    {
-      url: `${SITE_URL}/wrapped/monthly`,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.85,
-    },
-    {
       url: `${SITE_URL}/traders`,
       lastModified: now,
       changeFrequency: "hourly",
@@ -50,7 +32,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const tokens = await getSitemapTokens(80);
+    const [readyDays, tokens] = await Promise.all([
+      getReadyDays(),
+      getSitemapTokens(80),
+    ]);
+    for (const day of readyDays) {
+      entries.push({
+        url: `${SITE_URL}/day/${day.date}`,
+        lastModified: new Date(`${day.date}T23:59:59.000Z`),
+        changeFrequency: "daily",
+        priority: 0.85,
+      });
+    }
     for (const token of tokens) {
       entries.push({
         url: `${SITE_URL}/token/${token.tokenAddress}`,

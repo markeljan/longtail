@@ -15,7 +15,6 @@ import type {
   MarketWrappedData,
   TraderBoardRow,
   TraderBoardSnapshot,
-  WrappedPeriod,
 } from "@/lib/contracts";
 import { CoinGeckoAttribution } from "../CoinGeckoAttribution";
 import {
@@ -29,13 +28,8 @@ import {
 } from "../Formatters";
 import { ShareCardPreview } from "../ShareCardPreview";
 import { TrenchAvatar } from "../SiteHeader";
-import { WalletLookupHero, buildWalletWrappedPath } from "../wallet/WalletLookupHero";
-
-const PERIODS: ReadonlyArray<{ id: WrappedPeriod; label: string }> = [
-  { id: "daily", label: "1D" },
-  { id: "weekly", label: "1W" },
-  { id: "monthly", label: "1M" },
-];
+import { TrenchDayPicker } from "../TrenchDayPicker";
+import { WalletLookupHero } from "../wallet/WalletLookupHero";
 
 type InsiderMode = "show" | "hide" | "only";
 
@@ -75,18 +69,19 @@ function rankMedal(rank: number, kind: "winners" | "losers") {
 }
 
 export function TraderBoardView({
-  boards,
+  board,
   sampleWallets,
 }: {
-  boards: Record<WrappedPeriod, TraderBoardSnapshot | null>;
+  board: TraderBoardSnapshot | null;
   sampleWallets: MarketWrappedData["sampleWallets"];
 }) {
-  const [period, setPeriod] = useState<WrappedPeriod>("weekly");
   const [hideBots, setHideBots] = useState(true);
   const [insiderMode, setInsiderMode] = useState<InsiderMode>("show");
   const [tab, setTab] = useState<"winners" | "losers">("winners");
-
-  const board = boards[period];
+  const latestDay = board?.readyDays?.[board.readyDays.length - 1]?.date ?? null;
+  const selectedDay = board?.selectedDay ?? latestDay;
+  const isPastDay = Boolean(selectedDay && latestDay && selectedDay !== latestDay);
+  const walletDayQuery = isPastDay && selectedDay ? `?day=${encodeURIComponent(selectedDay)}` : "";
 
   const filterRows = (rows: TraderBoardRow[]) =>
     rows.filter((row) => {
@@ -114,8 +109,8 @@ export function TraderBoardView({
   return (
     <div className="space-y-6">
       {/* Command bunker hero */}
-      <section className="relative isolate overflow-hidden rounded-2xl border border-white/[0.08]">
-        <div aria-hidden="true" className="absolute inset-0 -z-10">
+      <section className="relative isolate rounded-2xl border border-white/[0.08]">
+        <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden rounded-2xl">
           <div
             className="absolute inset-0 bg-cover bg-center"
             style={{ backgroundImage: "url(/art/trench-command-bunker.webp)" }}
@@ -140,26 +135,14 @@ export function TraderBoardView({
                 track that soldier&apos;s journey.
               </p>
             </div>
-            <nav
-              aria-label="Trader board period"
-              className="glass-hud flex rounded-xl p-1"
-            >
-              {PERIODS.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  aria-pressed={period === p.id}
-                  onClick={() => setPeriod(p.id)}
-                  className={`rounded-lg px-3.5 py-1.5 font-numeric text-xs font-semibold transition-colors ${
-                    period === p.id
-                      ? "bg-accent-emerald text-bg-canvas"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </nav>
+            <div className="relative z-30">
+              <TrenchDayPicker
+                selectedDay={selectedDay}
+                readyDays={board?.readyDays}
+                routeMode="traders"
+                align="right"
+              />
+            </div>
           </div>
 
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -220,11 +203,11 @@ export function TraderBoardView({
               Command Board Awaiting Synced CoinGecko Top Traders
             </h2>
             <p className="mt-1 text-sm text-text-secondary">
-              No <span className="font-numeric text-text-primary">{period}</span> trader snapshot is
-              cached yet. You can still inspect any Solana wallet below.
+              No daily trader snapshot is cached yet for this day. You can still
+              inspect any Solana wallet below.
             </p>
           </div>
-          <WalletLookupHero period={period} sampleWallets={sampleWallets} />
+          <WalletLookupHero period="daily" sampleWallets={sampleWallets} />
         </section>
       ) : (
         <>
@@ -265,7 +248,7 @@ export function TraderBoardView({
                 title="Commanders"
                 subtitle="Top realized winners"
                 kind="winners"
-                period={period}
+                walletDayQuery={walletDayQuery}
                 rows={winners}
               />
             </div>
@@ -274,7 +257,7 @@ export function TraderBoardView({
                 title="Casualties"
                 subtitle="Biggest drawdowns"
                 kind="losers"
-                period={period}
+                walletDayQuery={walletDayQuery}
                 rows={losers}
               />
             </div>
@@ -283,10 +266,14 @@ export function TraderBoardView({
       )}
 
       <ShareCardPreview
-        title={`${period.toUpperCase()} Trader Leaderboard Card`}
+        title="Daily Trench Command Board Card"
         subtitle={board?.windowLabel ?? "Solana Best & Worst Trench Traders · CoinGecko"}
-        imagePath={`/api/og/traders/${period}`}
-        pagePath="/traders"
+        imagePath={
+          selectedDay
+            ? `/api/og/traders/daily?day=${encodeURIComponent(selectedDay)}`
+            : "/api/og/traders/daily"
+        }
+        pagePath={isPastDay && selectedDay ? `/traders?day=${encodeURIComponent(selectedDay)}` : "/traders"}
       />
 
       <CoinGeckoAttribution variant="inline" className="rounded-xl border border-white/[0.06]" />
@@ -298,13 +285,13 @@ function DogTagColumn({
   title,
   subtitle,
   kind,
-  period,
+  walletDayQuery,
   rows,
 }: {
   title: string;
   subtitle: string;
   kind: "winners" | "losers";
-  period: WrappedPeriod;
+  walletDayQuery: string;
   rows: TraderBoardRow[];
 }) {
   const isWinners = kind === "winners";
@@ -336,7 +323,7 @@ function DogTagColumn({
         <ol className="space-y-2">
           {rows.map((row) => (
             <li key={`${kind}-${row.walletAddress}`}>
-              <DogTagCard row={row} kind={kind} period={period} maxAbs={maxAbs} />
+              <DogTagCard row={row} kind={kind} walletDayQuery={walletDayQuery} maxAbs={maxAbs} />
             </li>
           ))}
         </ol>
@@ -348,12 +335,12 @@ function DogTagColumn({
 function DogTagCard({
   row,
   kind,
-  period,
+  walletDayQuery,
   maxAbs,
 }: {
   row: TraderBoardRow;
   kind: "winners" | "losers";
-  period: WrappedPeriod;
+  walletDayQuery: string;
   maxAbs: number;
 }) {
   const isWinners = kind === "winners";
@@ -401,7 +388,7 @@ function DogTagCard({
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             <Link
-              href={buildWalletWrappedPath(row.walletAddress, period)}
+              href={`/wallet/${row.walletAddress}${walletDayQuery}`}
               prefetch={false}
               className="min-w-0 max-w-full truncate text-sm font-bold text-text-primary hover:text-accent-amber"
             >
@@ -500,7 +487,7 @@ function DogTagCard({
           </span>
         ) : null}
         <Link
-          href={buildWalletWrappedPath(row.walletAddress, period)}
+          href={`/wallet/${row.walletAddress}${walletDayQuery}`}
           prefetch={false}
           className="ml-auto inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2.5 py-1 text-[11px] font-bold text-text-primary transition-colors hover:bg-accent-emerald hover:text-bg-canvas"
         >

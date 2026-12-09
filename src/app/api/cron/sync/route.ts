@@ -24,9 +24,7 @@ export async function GET(request: NextRequest) {
     });
     invalidateAppDataCache();
     revalidatePath("/");
-    revalidatePath("/wrapped/daily");
-    revalidatePath("/wrapped/weekly");
-    revalidatePath("/wrapped/monthly");
+    revalidatePath("/day/[date]", "page");
     revalidatePath("/traders");
     revalidatePath("/sitemap.xml");
     return NextResponse.json({

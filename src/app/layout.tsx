@@ -28,9 +28,9 @@ const SITE_URL =
   process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||
   "https://dayinthetrenches.xyz";
 
-const SITE_NAME = "Day in the Trenches — Solana Trench Wrapped & Wallet Dossier";
+const SITE_NAME = "Day in the Trenches — Daily Solana Trench Visualizer";
 const SITE_DESCRIPTION =
-  "Daily, weekly, and monthly Solana Trench Wrapped, personal wallet PnL dossiers, launchpad survival rates, copycat swarms, and best & worst traders powered by CoinGecko API & GeckoTerminal.";
+  "Daily Solana Trench Warfare Visualizer: explore today and indexed UTC days of launchpad survival, live token traders, copycat swarms, and personal wallet journeys powered by CoinGecko API & GeckoTerminal.";
 
 export const viewport: Viewport = {
   themeColor: "#0d100d",
@@ -95,11 +95,11 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/api/og/wrapped/weekly",
+        url: "/api/og/wrapped/daily",
         width: 1200,
         height: 630,
         type: "image/png",
-        alt: "Day in the Trenches — Solana Trench Wrapped Card",
+        alt: "Day in the Trenches — Daily Solana Trench Visualizer Card",
       },
     ],
   },
@@ -109,10 +109,10 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     images: [
       {
-        url: "/api/og/wrapped/weekly",
+        url: "/api/og/wrapped/daily",
         width: 1200,
         height: 630,
-        alt: "Day in the Trenches — Solana Trench Wrapped Card",
+        alt: "Day in the Trenches — Daily Solana Trench Visualizer Card",
       },
     ],
   },

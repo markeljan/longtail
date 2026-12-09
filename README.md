@@ -4,15 +4,15 @@
 
 Day in the Trenches unites **both halves of the CoinGecko Analyst API** (onchain pool/token telemetry, live pool trades, OHLCV, holder curves **and** wallet/trader PnL & trade tapes) with **Pump.fun / FOMO identity enrichment (`x4o2.com`)** inside a bespoke WW1-meets-obsidian visual battlefield at **[https://dayinthetrenches.xyz](https://dayinthetrenches.xyz)**:
 
-- **1. The Trench Map (`/` & `/wrapped/[period]` — `1D` / `1W` / `1M` Spatial Visualizer):** Explore Solana tokens across four topographic battlefield elevation zones laid over bespoke trench warfare artwork — **High Ground (`$1M+`)**, **No Man's Land (`$100K–$1M`)**, **Bonding Trench (`$10K–$100K`)**, and **The Mud Pit (`<$10K` / Drained Rugs)** — with real CoinGecko token icons, live pulsing sonar ripples, dashed amber **Clone Swarm tripwires**, launchpad sector filters, a floating Recon Target HUD, and clickable **Live Top Trader Dog Tags** (`@Aurelius`, `@kv4rl`, etc.).
+- **1. The Trench Map (`/` & `/day/[date]` — Day-Only Spatial Visualizer + Calendar):** Explore Solana tokens day by day starting with **Today** and jump back via an interactive **Indexed Days Calendar** to any fully indexed UTC day (unindexed past/future days are locked). Every token sits across four topographic battlefield elevation zones laid over bespoke trench warfare artwork — **High Ground (`$1M+`)**, **No Man's Land (`$100K–$1M`)**, **Bonding Trench (`$10K–$100K`)**, and **The Mud Pit (`<$10K` / Drained Rugs)** — with real CoinGecko token icons, live pulsing sonar ripples, dashed amber **Clone Swarm tripwires**, launchpad sector filters, a floating Recon Target HUD, and clickable **Live Top Trader Dog Tags** (`@Aurelius`, `@kv4rl`, etc.).
 - **2. Live Token Traders Battlefield (`/token/[address]`):** Pro-grade **TradingView `lightweight-charts` v5** candlesticks & volume paired with live CoinGecko pool trades (`/api/token/[address]/live` → `/pools/{pool}/trades`), Top-30 Token Traders (`/top_traders`), and batch Pump.fun / FOMO PFPs & `@handles`. Click any trader avatar (or cycle `Prev / Next Trader`) to light up their exact **`BUY ▲ / SELL ▼`** markers and **`Avg Entry / Avg Exit`** price lines on the chart, inspect their PnL Dog Tag, and jump straight into their Wallet Journey.
-- **3. Personal Wallet Trench Journey (`/wallet/[address]` & `/wallet/[address]/[period]`):** Search any Solana wallet or `@pump` / `@fomo` handle, or click **Connect Wallet (Read-Only)** (Phantom / Solflare / Backpack — zero signature prompts) to visualize their chronological experience through the trenches over a command-bunker panorama: real Pump/FOMO PFP + Rank Medal (`S · Field Marshal` → `KIA`), an auto-gliding **Cumulative PnL Elevation Trail** through every win and shell crater, an interactive **Token Battles Constellation**, and TradingView `BUY ▲ / SELL ▼` receipt charts.
+- **3. Personal Wallet Trench Journey (`/wallet/[address]` & `?day=YYYY-MM-DD`):** Search any Solana wallet or `@pump` / `@fomo` handle, or click **Connect Wallet (Read-Only)** (Phantom / Solflare / Backpack — zero signature prompts) to visualize their chronological day in the trenches over a command-bunker panorama — with the same **Indexed Days Calendar** to jump between ready days, real Pump/FOMO PFP + Rank Medal (`S · Field Marshal` → `KIA`), an auto-gliding **Cumulative PnL Elevation Trail**, an interactive **Token Battles Constellation**, and TradingView `BUY ▲ / SELL ▼` receipt charts.
 - **4. Trench Command Board (`/traders`) & Collector-Grade OpenGraph Cards:** Soldier Dog-Tag leaderboard of **Commanders vs. Casualties** with MEV/bot filtering, transparent 0-buy insider flags, and six `1200×630` art-backed OG PNG cards featuring live SVG Topography Radars, PnL Elevation Trails, and OHLCV price terrains.
 
 Every number shown across the app and all six `1200×630` OG PNG cards comes strictly from real CoinGecko / GeckoTerminal API responses (and optional `x4o2.com` identities when keyed) — zero fabricated or placeholder metrics.
 
-- **Live Production App:** [https://dayinthetrenches.xyz](https://dayinthetrenches.xyz)
-- **Daily / Weekly / Monthly Trench Map:** [https://dayinthetrenches.xyz/wrapped/weekly](https://dayinthetrenches.xyz/wrapped/weekly)
+- **Live Production App (Today's Trench Map):** [https://dayinthetrenches.xyz](https://dayinthetrenches.xyz)
+- **Past Indexed Day Example:** [https://dayinthetrenches.xyz/day/2026-12-08](https://dayinthetrenches.xyz/day/2026-12-08)
 - **Trench Command Board (`/traders`):** [https://dayinthetrenches.xyz/traders](https://dayinthetrenches.xyz/traders)
 - **Sample Live Wallet Journey (`@Aurelius`):** [https://dayinthetrenches.xyz/wallet/9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU](https://dayinthetrenches.xyz/wallet/9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU)
 - **Sample Live Token Traders Arena (`$VIDA`):** [https://dayinthetrenches.xyz/token/13qp25B4TbLcFeYY1Rs27mug1fYKDmfCqkzfj9uwpump](https://dayinthetrenches.xyz/token/13qp25B4TbLcFeYY1Rs27mug1fYKDmfCqkzfj9uwpump)
@@ -24,7 +24,7 @@ Every number shown across the app and all six `1200×630` OG PNG cards comes str
 
 ## Screenshots
 
-### 1. The Trench Map (`/` — `1D / 1W / 1M` Spatial Visualizer, Clone Swarm Tripwires, Recon HUD & Live Top Trader Dog Tags)
+### 1. The Trench Map (`/` — Day-Only Spatial Visualizer, Indexed Days Calendar, Clone Swarm Tripwires & Live Top Traders)
 ![The Trench Map Visualizer](docs/screenshots/01-trench-wrapped-home.png)
 
 ### 2. Personal Wallet Trench Journey (`/wallet/[address]` — `@Aurelius`, Field Marshal Medal, Command Bunker Backdrop & PnL Patrol Trail)
