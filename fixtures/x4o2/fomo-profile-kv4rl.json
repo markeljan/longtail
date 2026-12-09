@@ -1,0 +1,156 @@
+{
+  "data": {
+    "profile": {
+      "id": "69abe9cd-aae4-5208-9869-294d2b88e44b",
+      "address": "CNhr7y14KEqZmXCoa9aD9Vnj1wCMuzfgCq72qMzE2DmY",
+      "evmAddress": "0xcd11997721c4100f77effb06d79f66508616e9fe",
+      "createdAt": "2025-05-02T09:35:16.227Z",
+      "displayName": "k4rl",
+      "userHandle": "kv4rl",
+      "profilePictureLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/4a4d984d427bceedcec2c64b183da042.jpg?k=3430tcRr-wny6ILvqole9qQXg",
+      "description": "X: @kv4rl",
+      "following": 28,
+      "followers": 274041,
+      "activated": true,
+      "verified": false,
+      "isReferred": true,
+      "isRestricted": false,
+      "swapCount": 670,
+      "numTrades": 244,
+      "totalVolume": 3272312.340889,
+      "thumbhash": "pRgODwL3qKeHeHiOe4eHmIiHmYAYCIgC",
+      "coverPhotoLink": null,
+      "coverPhotoThumbhash": null,
+      "twitter": "https://x.com/kv4rl",
+      "clan": null,
+      "followsCurrentUser": false,
+      "numFriendsFollowing": 14,
+      "friendsFollowing": [
+        {
+          "id": "5335cbd2-81fe-52c6-a863-2dc084cc01b9",
+          "address": "6bYPH9U4mHq6KJHvwxzRfMGFQEXBRaF3TQkkqcpmo5ve",
+          "evmAddress": "0xa405d0dbcb6112e5a57130ecc4b58043c2e02a5a",
+          "createdAt": "2025-12-29T00:21:47.029Z",
+          "displayName": "XXX",
+          "userHandle": "xxxfomoxxx",
+          "profilePictureLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/240d07d671b2de56e6b3116e6d8af1a7_small.jpg?k=3430tcRr-wny6ILvqole9qQXg",
+          "description": "",
+          "following": 362,
+          "followers": 9083,
+          "activated": false,
+          "verified": false,
+          "isReferred": true,
+          "isRestricted": false,
+          "swapCount": 6269,
+          "numTrades": 2351,
+          "totalVolume": 9024269.632014,
+          "thumbhash": "hvcBBwIaB6eRYnxxjXlY+DZnUfIXBn0B",
+          "coverPhotoLink": null,
+          "coverPhotoThumbhash": null,
+          "twitter": "https://x.com/xxxfomoxxx"
+        },
+        {
+          "id": "a0ea6448-5659-5d96-9df0-f5aabf784f8d",
+          "address": "HprGF6TYFmazQszudfEejQqMU2g6f2B3jKFRATZoewVr",
+          "evmAddress": "0x331882b1d35ab600ea215d587dff623acc0e2442",
+          "createdAt": "2026-06-05T16:41:19.661Z",
+          "displayName": "hi",
+          "userHandle": "123123123123",
+          "profilePictureLink": null,
+          "description": "",
+          "following": 403,
+          "followers": 211,
+          "activated": false,
+          "verified": false,
+          "isReferred": true,
+          "isRestricted": false,
+          "swapCount": 2374,
+          "numTrades": 891,
+          "totalVolume": 867787.8548630715,
+          "thumbhash": null,
+          "coverPhotoLink": null,
+          "coverPhotoThumbhash": null,
+          "twitter": null
+        },
+        {
+          "id": "00d19b4e-4b20-5f38-a6ee-7fc95d4af065",
+          "address": "22hDRUxrHmruA1b1e39C32wxmkTW76bVmX2iU5ERDogn",
+          "evmAddress": "0xfe146e5282cfb51db4a8c1487bc366bcbb0f5663",
+          "createdAt": "2026-07-31T23:04:00.146Z",
+          "displayName": "Bogdanoff",
+          "userHandle": "zerotheone_eth",
+          "profilePictureLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/b1c97b2b43edf017c89538ff5fec5572_small.jpg?k=3430tcRr-wny6ILvqole9qQXg",
+          "description": "Low cortisol challenge account @wagmiwarriors",
+          "following": 128,
+          "followers": 3469,
+          "activated": false,
+          "verified": false,
+          "isReferred": false,
+          "isRestricted": false,
+          "swapCount": 260,
+          "numTrades": 116,
+          "totalVolume": 235483.124171,
+          "thumbhash": "4xcKBwLL9LiAi3d3nLiHd5eJeCCaGMAJ",
+          "coverPhotoLink": null,
+          "coverPhotoThumbhash": null,
+          "twitter": "https://x.com/zerotheone_eth",
+          "clanBadge": {
+            "type": "clan",
+            "title": "WAGMI",
+            "text": "Awarded for being in a clan",
+            "image": "https://prod-fomo-profile-pics.s3.amazonaws.com/05d80d3a52bc8db49e2b5b04b2eac51c.png?k=3430tcRr-wny6ILvqole9qQXg",
+            "metadata": {
+              "clanId": "ea30cc45-bc73-40d5-b909-9d2f49f9bace",
+              "memberType": "founder"
+            }
+          }
+        }
+      ],
+      "averageHoldTimeSeconds": 209589,
+      "socials": [
+        {
+          "provider": "x",
+          "username": "kv4rl",
+          "url": "https://x.com/kv4rl"
+        }
+      ]
+    },
+    "trades": null,
+    "balances": null,
+    "rank": {
+      "all": {
+        "rank": 3,
+        "pnl": 1808976.8167563435
+      },
+      "24h": {
+        "rank": 637155,
+        "pnl": -194224.98980308557
+      },
+      "7d": {
+        "rank": 1,
+        "pnl": 940447.3713763045
+      },
+      "30d": {
+        "rank": 1,
+        "pnl": 1107057.0385526668
+      },
+      "badge": null
+    },
+    "spotlight": null
+  },
+  "meta": {
+    "observedAt": 1796840290136,
+    "ageMs": 19920,
+    "source": "cache",
+    "parts": {
+      "profile": {
+        "observedAt": 1796840290136,
+        "source": "cache"
+      },
+      "rank": {
+        "observedAt": 1796840290178,
+        "source": "cache"
+      }
+    }
+  }
+}

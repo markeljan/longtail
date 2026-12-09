@@ -1,0 +1,47 @@
+{
+  "data": {
+    "users": [
+      {
+        "address": "9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU",
+        "userId": "33b4317c-3a2f-4027-be28-34fe8db86494",
+        "is_pump_user": true,
+        "is_banned": false,
+        "username": "Aurelius",
+        "profile_image": "https://socialimages.pump.fun/profile-images/33b4317c-3a2f-4027-be28-34fe8db86494/29feff3b-484e-4c04-b279-077efb6cabc9",
+        "avatar_decoration": "achievement:perp-trades-250",
+        "resolved_avatar_decoration": "achievement:perp-trades-250",
+        "bio": "Building generational wealth.\nSharing early every high-conviction play on X.\nLong-term > dopamine\nReal Value on X: @Aurelius0121",
+        "followers": 474946,
+        "following": 1,
+        "x_username": "Aurelius0121",
+        "canonical_svm_wallet": "9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU",
+        "canonical_evm_wallet": "0x59037711e48a02c812f7dcf15bb7f9a1c51832b1",
+        "group_badges": [
+          {
+            "group_id": "cc8091d7-d628-4abd-93b1-ada1e6ef23fa",
+            "username": "Dabal",
+            "profile_image_url": "https://socialimages.pump.fun/profile-images/d94bd517-1cbe-4ec5-88e8-96232986d487/c5c93a8a-8013-4d2c-a91c-329f93dc8733",
+            "role": "MEMBER"
+          }
+        ],
+        "active_competition_entry": null,
+        "evmAddress": "0x59037711e48a02c812f7dcf15bb7f9a1c51832b1",
+        "svmAddress": "9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU"
+      }
+    ],
+    "notFound": [
+      "CNhr7y14KEqZmXCoa9aD9Vnj1wCMuzfgCq72qMzE2DmY"
+    ]
+  },
+  "meta": {
+    "observedAt": 1796840290013,
+    "ageMs": 19967,
+    "source": "cache",
+    "parts": {
+      "usersBatch": {
+        "observedAt": 1796840290013,
+        "source": "cache"
+      }
+    }
+  }
+}

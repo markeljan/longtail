@@ -1,0 +1,233 @@
+{
+  "data": {
+    "leaderboard": {
+      "entries": [
+        {
+          "rank": 1,
+          "walletAddress": "9BMzTpSo4URse1oN666pmexhdjpU1vA5p7LtroCFQdLU",
+          "pnlSol": 2459.1338705492167,
+          "pnlUsd": 152958.12674816127,
+          "pnlPercent": 10.077783579976844,
+          "buySpendSol": 4576.230828365693,
+          "lastRefreshedAtMs": 1796840157182,
+          "realizedPnlSol": -0.49536198403322124,
+          "realizedPnlUsd": -30.811515406866363,
+          "unrealizedPnlSol": 2459.6292325332497,
+          "unrealizedPnlUsd": 152988.93826356812,
+          "positionsCount": 61,
+          "topPositions": [
+            {
+              "mint": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+              "chainId": 1399811149,
+              "symbol": "STONK",
+              "name": "STONK",
+              "imageUri": "https://gateway.irys.xyz/em5twmyoeTJw9eZDj25xoKbBjHYhbeXYCcZ55o23Ztg"
+            },
+            {
+              "mint": "HuAXPyDWDaMYFKuwQHpqL1oPnj93zdzWmtvFGzCeCUa7",
+              "chainId": 1399811149,
+              "symbol": "MASK",
+              "name": "Nullmask",
+              "imageUri": "https://gateway.irys.xyz/7Dbdj8EPHEmf3bmRGnZMdeYTbDcKy7qGwrpDuqVzeKii"
+            },
+            {
+              "mint": "DEW9dSN6QpWyNthphCpMmAbZP1Q4cEKR9xQXAri98WDP",
+              "chainId": 1399811149,
+              "symbol": "SI",
+              "name": "Super Inu",
+              "imageUri": "https://axiomtrading.sfo3.cdn.digitaloceanspaces.com/7ovByu4CKE2ogdbYTRx8o9z1XarkNMA3hXyxThWamoon.webp"
+            }
+          ],
+          "username": "Aurelius",
+          "profileImage": "https://socialimages.pump.fun/profile-images/33b4317c-3a2f-4027-be28-34fe8db86494/29feff3b-484e-4c04-b279-077efb6cabc9",
+          "xUsername": "Aurelius0121",
+          "isVerified": true,
+          "verifiedBadgeVisible": false,
+          "userId": "33b4317c-3a2f-4027-be28-34fe8db86494",
+          "resolvedAvatarDecoration": "achievement:perp-trades-250"
+        },
+        {
+          "rank": 2,
+          "walletAddress": "6hcX7fVMzeRpW3d7XhFsxYw2CuePfgSMmouZxSiNLj1U",
+          "pnlSol": 1506.6292839376724,
+          "pnlUsd": 93712.34146092323,
+          "pnlPercent": 154.32567882120736,
+          "buySpendSol": 648.4289964759863,
+          "lastRefreshedAtMs": 1796840162876,
+          "realizedPnlSol": -204.67950176356194,
+          "realizedPnlUsd": -12731.065009693553,
+          "unrealizedPnlSol": 1711.3087857012345,
+          "unrealizedPnlUsd": 106443.40647061678,
+          "positionsCount": 14,
+          "topPositions": [
+            {
+              "mint": "xyz:BRENTOIL",
+              "chainId": null,
+              "chain": "hlcore:mainnet",
+              "symbol": "BRENTOIL",
+              "name": "Brent Crude Oil",
+              "imageUri": "https://images.pump.fun/coin-image/hlcore:xyz:BRENTOIL:e7ae3458"
+            },
+            {
+              "mint": "GM8EysYT8NRSsoULdeYShbRsUdhoUoiB9EN4eW3YETCH",
+              "chainId": 1399811149,
+              "symbol": "ETCHY",
+              "name": "Etchy",
+              "imageUri": "https://ipfs.io/ipfs/bafkreibzjuwqxdanqicwaha6toj6pwuncmcoeyhf4wksuueh2rsv4ivway"
+            },
+            {
+              "mint": "BJL6UgRceGFc5JVtX7EPrVQdCbertqNtyVdAFWyHETCH",
+              "chainId": 1399811149,
+              "symbol": "OPCAT",
+              "name": "OP_CAT",
+              "imageUri": "https://ipfs.io/ipfs/bafkreibshrceyw7l7jrwrk2pkuzw4bbfmcp3mcn5xnxq7pnphnrac5yxi4"
+            }
+          ],
+          "username": "Ataberkkkk",
+          "profileImage": "https://socialimages.pump.fun/profile-images/30aafe77-0e70-4ba1-8967-76e37d84a24f/a004ac30-6056-4422-acca-1d4bf32dadbf",
+          "xUsername": "ataberk",
+          "isVerified": true,
+          "verifiedBadgeVisible": false,
+          "userId": "30aafe77-0e70-4ba1-8967-76e37d84a24f",
+          "resolvedAvatarDecoration": "epic"
+        },
+        {
+          "rank": 3,
+          "walletAddress": "GTX9cgCpbqfh4ZjZHvUXbiMFQjknbgkQnbQHwbuTzayJ",
+          "pnlSol": 824.9480484574774,
+          "pnlUsd": 51311.768614055094,
+          "pnlPercent": 30.227501829297736,
+          "buySpendSol": 1.8108919566390744,
+          "lastRefreshedAtMs": 1796840164795,
+          "realizedPnlSol": -0.22994860902070077,
+          "realizedPnlUsd": -14.302803481087588,
+          "unrealizedPnlSol": 825.177997066498,
+          "unrealizedPnlUsd": 51326.07141753618,
+          "positionsCount": 34,
+          "topPositions": [
+            {
+              "mint": "4bWyGPR9agp5swV6KENvmgHTFJFETdrH7JdZ2FmxncTd",
+              "chainId": 1399811149,
+              "symbol": "BULL",
+              "name": "Bull",
+              "imageUri": "https://gateway.irys.xyz/FFiNqZQeL26jgYZxev39E6jJB1sM9LE5EycF8ucptihv"
+            },
+            {
+              "mint": "GZN7zhFXfCtYHEJBgMbBtubdq9X8Xb7pA6RTk9JUs2Ly",
+              "chainId": 1399811149,
+              "symbol": "PBTC",
+              "name": "Purple Bitcoin",
+              "imageUri": "https://gateway.irys.xyz/6GHNb14q9NJAKz2dvrVWfs38UvS2AnzDdjcDMKEkSWDn"
+            },
+            {
+              "mint": "9pKgfKEcZfzRKDRHSisTfPQdCt9CmxbkQ8BuxbYpwazT",
+              "chainId": 1399811149,
+              "symbol": "PARALOOM",
+              "name": "Paraloom",
+              "imageUri": "https://gateway.irys.xyz/35HKXucsgMT2S66NDbsJfyJYY426MULLQL16L9ihuf6F"
+            }
+          ],
+          "username": "_laadin",
+          "profileImage": "https://socialimages.pump.fun/profile-images/242280d7-a83b-49a9-bbd3-1c11d8db099a/b0b6d632-fa50-4a0a-87e3-39a0c6d87fe0",
+          "xUsername": null,
+          "isVerified": true,
+          "verifiedBadgeVisible": false,
+          "userId": "242280d7-a83b-49a9-bbd3-1c11d8db099a",
+          "resolvedAvatarDecoration": "achievement:followers-1k"
+        },
+        {
+          "rank": 4,
+          "walletAddress": "4UrFSCrGxgoCtCUBAEZq7ZmPK3Pczkxx7PwYnkBMi1KR",
+          "pnlSol": 799.5754028815134,
+          "pnlUsd": 49733.59005923013,
+          "pnlPercent": 8.01858995330024,
+          "buySpendSol": 200.16744773568365,
+          "lastRefreshedAtMs": 1796840164816,
+          "realizedPnlSol": -21.38016228114649,
+          "realizedPnlUsd": -1329.8460938873118,
+          "unrealizedPnlSol": 820.9555651626599,
+          "unrealizedPnlUsd": 51063.43615311745,
+          "positionsCount": 15,
+          "topPositions": [
+            {
+              "mint": "BTC",
+              "chainId": null,
+              "chain": "hlcore:mainnet",
+              "symbol": "BTC",
+              "name": "Bitcoin",
+              "imageUri": "https://images.pump.fun/coin-image/hlcore:BTC:795eab7f"
+            },
+            {
+              "mint": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+              "chainId": 1399811149,
+              "symbol": "STONK",
+              "name": "STONK",
+              "imageUri": "https://gateway.irys.xyz/em5twmyoeTJw9eZDj25xoKbBjHYhbeXYCcZ55o23Ztg"
+            },
+            {
+              "mint": "HuAXPyDWDaMYFKuwQHpqL1oPnj93zdzWmtvFGzCeCUa7",
+              "chainId": 1399811149,
+              "symbol": "MASK",
+              "name": "Nullmask",
+              "imageUri": "https://gateway.irys.xyz/7Dbdj8EPHEmf3bmRGnZMdeYTbDcKy7qGwrpDuqVzeKii"
+            }
+          ],
+          "username": "J777Crypto",
+          "profileImage": "https://socialimages.pump.fun/profile-images/1e2df2f0-4720-4edb-a6d2-dd2833300de9/312a5881-7336-4891-a58a-d05e762a9e60",
+          "xUsername": "J777Crypto",
+          "isVerified": true,
+          "verifiedBadgeVisible": false,
+          "userId": "1e2df2f0-4720-4edb-a6d2-dd2833300de9",
+          "resolvedAvatarDecoration": "achievement:phoenix"
+        },
+        {
+          "rank": 5,
+          "walletAddress": "Haq55KwC4zPkUu7f8LfC1uUSMnyH3hDmABjsURHenp19",
+          "pnlSol": 742.4705149834199,
+          "pnlUsd": 46181.66603196872,
+          "pnlPercent": 25.047612529081103,
+          "buySpendSol": 2212.493109022597,
+          "lastRefreshedAtMs": 1796840160381,
+          "realizedPnlSol": -14.39242628558031,
+          "realizedPnlUsd": -895.2089149630954,
+          "unrealizedPnlSol": 756.8629412690002,
+          "unrealizedPnlUsd": 47076.87494693181,
+          "positionsCount": 5,
+          "topPositions": [
+            {
+              "mint": "xyz:GOOGL",
+              "chainId": null,
+              "chain": "hlcore:mainnet",
+              "symbol": "GOOGL",
+              "name": "Alphabet",
+              "imageUri": "https://images.pump.fun/coin-image/hlcore:xyz:GOOGL:4af14637"
+            },
+            {
+              "mint": "xyz:BMNR",
+              "chainId": null,
+              "chain": "hlcore:mainnet",
+              "symbol": "BMNR",
+              "name": "BitMine Immersion Technologies",
+              "imageUri": "https://images.pump.fun/coin-image/hlcore:xyz:BMNR:87cd2f3c"
+            },
+            {
+              "mint": "xyz:NVDA",
+              "chainId": null,
+              "chain": "hlcore:mainnet",
+              "symbol": "NVDA",
+              "name": "NVIDIA",
+              "imageUri": "https://images.pump.fun/coin-image/hlcore:xyz:NVDA:d306803e"
+            }
+          ],
+          "username": "NoSleepCapital",
+          "profileImage": "https://socialimages.pump.fun/profile-images/5fa3535a-e61b-4690-997a-4798c80c5937/e90a41d7-6daf-4683-9c11-32fccf1fef33",
+          "xUsername": "NoSleepCapital1",
+          "isVerified": true,
+          "verifiedBadgeVisible": false,
+          "userId": "5fa3535a-e61b-4690-997a-4798c80c5937",
+          "resolvedAvatarDecoration": "achievement:trades-10"
+        }
+      ]
+    }
+  }
+}

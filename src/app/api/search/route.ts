@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isValidSolanaAddress } from "@/lib/contracts";
 import { getStorage } from "@/lib/storage";
+import { isX4o2Configured, resolveX4o2FomoHandle } from "@/lib/x4o2/client";
 
 export const runtime = "nodejs";
 
@@ -16,22 +17,41 @@ export async function GET(request: NextRequest) {
 
   const storage = getStorage();
   const isSolanaAddress = isValidSolanaAddress(query);
-  const [token, tokens] = await Promise.all([
+  const [token, tokens, handleIdentity] = await Promise.all([
     isSolanaAddress ? storage.getTokenPool(query) : null,
-    storage.searchTokens(query, 10),
+    storage.searchTokens ? storage.searchTokens(query, 10) : [],
+    !isSolanaAddress &&
+    isX4o2Configured() &&
+    (query.startsWith("@") || /^[a-zA-Z0-9_.-]{3,32}$/.test(query))
+      ? resolveX4o2FomoHandle(query).catch(() => null)
+      : null,
   ]);
-  const tokenMatch = token ? {
-    tokenAddress: token.tokenAddress,
-    symbol: token.symbol,
-    name: token.name,
-    launchpadSlug: token.launchpadSlug,
-  } : null;
+  const tokenMatch = token
+    ? {
+        tokenAddress: token.tokenAddress,
+        symbol: token.symbol,
+        name: token.name,
+        launchpadSlug: token.launchpadSlug,
+      }
+    : null;
 
   return NextResponse.json(
     {
       query,
       isSolanaAddress,
-      walletRoute: isSolanaAddress ? `/wallet/${query}` : null,
+      walletRoute: isSolanaAddress
+        ? `/wallet/${query}`
+        : handleIdentity
+          ? `/wallet/${handleIdentity.walletAddress}`
+          : null,
+      resolvedTrader: handleIdentity
+        ? {
+            handle: handleIdentity.handle,
+            walletAddress: handleIdentity.walletAddress,
+            source: handleIdentity.source,
+            rank: handleIdentity.rank,
+          }
+        : null,
       tokenMatch,
       tokens,
     },

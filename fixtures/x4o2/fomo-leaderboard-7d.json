@@ -1,0 +1,294 @@
+{
+  "data": {
+    "leaderboard": [
+      {
+        "rank": 1,
+        "pnl": 940447.3713763045,
+        "id": "69abe9cd-aae4-5208-9869-294d2b88e44b",
+        "address": "CNhr7y14KEqZmXCoa9aD9Vnj1wCMuzfgCq72qMzE2DmY",
+        "evmAddress": "0xcd11997721c4100f77effb06d79f66508616e9fe",
+        "createdAt": "2025-05-02T09:35:16.227Z",
+        "displayName": "k4rl",
+        "userHandle": "kv4rl",
+        "profilePictureLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/4a4d984d427bceedcec2c64b183da042_small.jpg?k=3430tcRr-wny6ILvqole9qQXg",
+        "description": "X: @kv4rl",
+        "following": 28,
+        "followers": 274038,
+        "activated": true,
+        "verified": false,
+        "isReferred": true,
+        "isRestricted": false,
+        "swapCount": 670,
+        "numTrades": 400,
+        "totalVolume": 3272312.340889,
+        "thumbhash": "pRgODwL3qKeHeHiOe4eHmIiHmYAYCIgC",
+        "coverPhotoLink": null,
+        "coverPhotoThumbhash": null,
+        "twitter": "https://x.com/kv4rl",
+        "pnl7d": 940447.3713763045,
+        "clan": null,
+        "totalHoldings": 9,
+        "topHoldings": [
+          {
+            "imageUrl": "https://image-renderer.fomo.cloud/hl/xyz%3AMSTR/icon.png",
+            "tokenAddress": "xyz:MSTR",
+            "networkId": 1337,
+            "pnl": 527765.283351,
+            "value": 1824399.300416
+          },
+          {
+            "imageUrl": "https://image-renderer.fomo.cloud/hl/BTC/icon.png",
+            "tokenAddress": "BTC",
+            "networkId": 1337,
+            "pnl": -6318.96393,
+            "value": 356284.18784
+          },
+          {
+            "imageUrl": "https://image-renderer.fomo.cloud/hl/xyz%3AXYZ100/icon.png",
+            "tokenAddress": "xyz:XYZ100",
+            "networkId": 1337,
+            "pnl": -2036.6283,
+            "value": 327004.4275
+          }
+        ]
+      },
+      {
+        "rank": 2,
+        "pnl": 554490.9696188229,
+        "id": "eae924d1-d7b9-55cc-8fb8-a995461ec527",
+        "address": "9tmpze3mmPcxDR1CLmDD2x5R4RhRtFKHfSw44QNPGQNv",
+        "evmAddress": "0x0679726da632647994aa2585b06d5013a8c88e64",
+        "createdAt": "2026-08-13T18:32:58.800Z",
+        "displayName": "Pumponomics",
+        "userHandle": "ThePumponomics",
+        "profilePictureLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/b0ef9741e3bf1132354b4db7676e870d_small.jpg?k=3430tcRr-wny6ILvqole9qQXg",
+        "description": "@ThePumponomics on X",
+        "following": 12,
+        "followers": 117072,
+        "activated": false,
+        "verified": false,
+        "isReferred": true,
+        "isRestricted": false,
+        "swapCount": 530,
+        "numTrades": 387,
+        "totalVolume": 8520553.118189,
+        "thumbhash": "z/MJVwL4l3d8hYeJdqhoiHeHdTBYB4MF",
+        "coverPhotoLink": null,
+        "coverPhotoThumbhash": null,
+        "twitter": "https://x.com/ThePumponomics",
+        "pnl7d": 554490.9696188229,
+        "clan": null,
+        "totalHoldings": 28,
+        "topHoldings": [
+          {
+            "imageUrl": "https://metadata.mobula.io/assets/logos/91bdb1eaa04d308b48d8164826454cfdf816faae154f4f4d9dfb72f61af4505f.png",
+            "tokenAddress": "0x57e114b691db790c35207b2e685d4a43181e6061",
+            "networkId": 1,
+            "humanAmount": 37556338.82390645,
+            "price": 0.1013225592536605,
+            "value": 3805304.365835812,
+            "pnl": 455815.7933261978
+          },
+          {
+            "imageUrl": "https://metadata.mobula.io/assets/logos/6d4549504ac05756a4dd78fdfb9fc22dafe1b16e24f4813791c29feca4a8b41d.png",
+            "tokenAddress": "0x1f9840a85d5af5bf1d1762f925bdaddc4201f984",
+            "networkId": 1,
+            "humanAmount": 323678.97238766,
+            "price": 3.921637633783523,
+            "value": 1269351.6393798252,
+            "pnl": 117546.28472730129
+          },
+          {
+            "imageUrl": "https://metadata.mobula.io/assets/logos/solana_solana_Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump.webp",
+            "tokenAddress": "Ce2gx9KGXJ6C9Mp5b5x1sn9Mg87JwEbrQby4Zqo3pump",
+            "networkId": 1399811149,
+            "humanAmount": 1496906.419859,
+            "price": 0.0213883342370093,
+            "value": 32016.334829469266,
+            "pnl": 5029.83320946927
+          }
+        ]
+      },
+      {
+        "rank": 3,
+        "pnl": 396716.31650359754,
+        "id": "6d8c0bf3-5d42-506c-a0ea-9e1e75ff38af",
+        "address": "6cerGpSGzCrA1NeHUNtyoNm4rWQx5SnK3DSAXb4e615t",
+        "evmAddress": "0x2c56846e43eb73d39c5d3791f8ff1e02f10ba596",
+        "createdAt": "2025-10-03T01:49:40.755Z",
+        "displayName": "point farm capital",
+        "userHandle": "pointfarmcap",
+        "profilePictureLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/7fa9b7f7e93da9b3dee2fce397ebc522_small.jpg?k=3430tcRr-wny6ILvqole9qQXg",
+        "description": "be the change you want to see onchain",
+        "following": 0,
+        "followers": 636775,
+        "activated": false,
+        "verified": false,
+        "isReferred": false,
+        "isRestricted": false,
+        "swapCount": 34469,
+        "numTrades": 6573,
+        "totalVolume": 21712018.634613,
+        "thumbhash": "4vcJHIQAe4SGTIaFbHoFmXaQWA==",
+        "coverPhotoLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/c41ea70527ed2c0dcc00a98cd504a2d3.jpg?k=3430tcRr-wny6ILvqole9qQXg",
+        "coverPhotoThumbhash": "1vcFCoKSgyBaSHmWv4b2SWk=",
+        "twitter": "https://x.com/pointfarmcap",
+        "pnl7d": 396716.31650359754,
+        "clan": null,
+        "totalHoldings": 5,
+        "topHoldings": [
+          {
+            "imageUrl": "https://metadata.mobula.io/assets/logos/485f60636dfddedde5f306e35e083e084eb8381cac44ff2fb569c3e7d21a241e.png",
+            "tokenAddress": "6GmAFSYs4gk3FDao5FzzySQpPZaWsa4rUJHacpMpUNgx",
+            "networkId": 1399811149,
+            "humanAmount": 44549447.44668198,
+            "price": 0.06135835905747389,
+            "value": 2733480.992245576,
+            "pnl": 873002.325396859
+          },
+          {
+            "imageUrl": "https://metadata.mobula.io/assets/logos/20e9b6ffbf58e18be262d1bbafdf56357e3e8479f777a98217b0c7fe421abca7.png",
+            "tokenAddress": "HcRLc9VDgjLeK154xDawfb1dmVJ98DoSqcwTHGqiDeJR",
+            "networkId": 1399811149,
+            "humanAmount": 1690654.191361478,
+            "price": 0.015256791502397003,
+            "value": 25793.958500255674,
+            "pnl": -3770.3801447020282
+          },
+          {
+            "imageUrl": "https://metadata.mobula.io/assets/logos/aef47b81d55f7ef3b26594e73ac31d1a355fdc1a17cb6ce0c2bf3751c76d929d.png",
+            "tokenAddress": "HuAXPyDWDaMYFKuwQHpqL1oPnj93zdzWmtvFGzCeCUa7",
+            "networkId": 1399811149,
+            "humanAmount": 188600.992514,
+            "price": 0.01379752106802307,
+            "value": 2602.2261676619764,
+            "pnl": -382.9419833380241
+          }
+        ]
+      },
+      {
+        "rank": 4,
+        "pnl": 343682.3623503629,
+        "id": "0b01ca3f-54bc-5ef9-a66e-d54c7c3dd8d2",
+        "address": "78s489nBHjqiD5cAGANqWpJGAo3SuXUZh7wNLrnaEcni",
+        "evmAddress": "0xe1090b6bebc49684c66dfeaa4abc7e80f85a5478",
+        "createdAt": "2025-10-27T23:08:57.648Z",
+        "displayName": "Michael Milliardi",
+        "userHandle": "Milliardi",
+        "profilePictureLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/ac8aff3dc8176be66431c296d5e1425a_small.jpg?k=3430tcRr-wny6ILvqole9qQXg",
+        "description": "Billions. Founder of Rugsfun (memecoin trading with 100x better odds 🥂).",
+        "following": 27,
+        "followers": 20015,
+        "activated": false,
+        "verified": false,
+        "isReferred": false,
+        "isRestricted": false,
+        "swapCount": 332,
+        "numTrades": 421,
+        "totalVolume": 4578542.08784,
+        "thumbhash": "GykKDwLnlomfdYV5d4h3iXh3aJ0JhoQA",
+        "coverPhotoLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/eda98610de266d7061797f618da37083.jpg?k=3430tcRr-wny6ILvqole9qQXg",
+        "coverPhotoThumbhash": "o6cFIogFWqmad7l5YKcEVAo=",
+        "twitter": "https://x.com/Milliardi",
+        "pnl7d": 343682.3623503629,
+        "clan": null,
+        "totalHoldings": 20,
+        "topHoldings": [
+          {
+            "imageUrl": "https://image-renderer.fomo.cloud/hl/BTC/icon.png",
+            "tokenAddress": "BTC",
+            "networkId": 1337,
+            "pnl": 115123.301,
+            "value": 2621169.94244
+          },
+          {
+            "imageUrl": "https://metadata.mobula.io/assets/logos/solana_solana_B8bkqfwkisTKcEQHpVZp5YeH5Wii2GWzjRiK4f7Cpump.webp",
+            "tokenAddress": "B8bkqfwkisTKcEQHpVZp5YeH5Wii2GWzjRiK4f7Cpump",
+            "networkId": 1399811149,
+            "humanAmount": 394243.901916,
+            "price": 0.00014881874538573978,
+            "value": 58.670882859117775,
+            "pnl": 33.53070629214133
+          },
+          {
+            "imageUrl": "https://metadata.mobula.io/assets/logos/evm_4663_0x5b72912cefcc3ad38de2eda55aefae9c66fc045a.webp",
+            "tokenAddress": "0x5b72912cefcc3ad38de2eda55aefae9c66fc045a",
+            "networkId": 4663,
+            "humanAmount": 12406272.836790038,
+            "price": 0.000004252732347134368,
+            "value": 52.76055780039145,
+            "pnl": -443.6425401996085
+          }
+        ]
+      },
+      {
+        "rank": 5,
+        "pnl": 141725.51933382847,
+        "id": "486ca834-1162-5bde-9157-c046c9fe3ce2",
+        "address": "7zJELR5VBoetx6PMCeQmd6DjKpqNnLEaZexk32ThZrC2",
+        "evmAddress": "0xa8d3bb8dac36a92692321637e72e38189ce54a8b",
+        "createdAt": "2025-11-02T01:15:46.811Z",
+        "displayName": "Panceramic",
+        "userHandle": "panceramic",
+        "profilePictureLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/4c0b08201a91d5c7a2b097088d973687_small.jpg?k=3430tcRr-wny6ILvqole9qQXg",
+        "description": "click lesser",
+        "following": 48,
+        "followers": 54373,
+        "activated": false,
+        "verified": false,
+        "isReferred": true,
+        "isRestricted": false,
+        "swapCount": 1712,
+        "numTrades": 805,
+        "totalVolume": 8680523.879883,
+        "thumbhash": "bOcFHwZ219mdpnhwm6OHt3iKqQQoaYAD",
+        "coverPhotoLink": null,
+        "coverPhotoThumbhash": null,
+        "twitter": "https://x.com/panceramic",
+        "pnl7d": 141725.51933382847,
+        "clan": {
+          "id": "5481c4c8-b0fe-496a-b583-6890a677d5d5",
+          "name": "The Big Blue",
+          "iconLink": "https://prod-fomo-profile-pics.s3.amazonaws.com/dda93be8b1b46f469d823275fd365e13.png?k=3430tcRr-wny6ILvqole9qQXg",
+          "iconThumbhash": "WJYJHwgaR2d+hYdghnhpV5h1d6v4pogP"
+        },
+        "totalHoldings": 51,
+        "topHoldings": [
+          {
+            "imageUrl": "https://image-renderer.fomo.cloud/hl/xyz%3AXYZ100/icon.png",
+            "tokenAddress": "xyz:XYZ100",
+            "networkId": 1337,
+            "pnl": 20255.859072,
+            "value": 2789777.3175
+          },
+          {
+            "imageUrl": "https://image-renderer.fomo.cloud/hl/xyz%3ASP500/icon.png",
+            "tokenAddress": "xyz:SP500",
+            "networkId": 1337,
+            "pnl": 20276.149336,
+            "value": 2266927.4927
+          },
+          {
+            "imageUrl": "https://metadata.mobula.io/assets/logos/cfc1ad0b74d0a782b4840c0bdaec36d68418f1e643b3b771ae309d93a65ca491.png",
+            "tokenAddress": "0x385f4f8ae47651ce5f58f5265395a669f8281e18",
+            "networkId": 4663,
+            "humanAmount": 5788601.762194273,
+            "price": 0.005790482341081964,
+            "value": 33518.79628354188,
+            "pnl": -209031.4552862667
+          }
+        ],
+        "clanBadge": {
+          "type": "clan",
+          "title": "The Big Blue",
+          "text": "Awarded for being in a clan",
+          "image": "https://prod-fomo-profile-pics.s3.amazonaws.com/dda93be8b1b46f469d823275fd365e13.png?k=3430tcRr-wny6ILvqole9qQXg",
+          "metadata": {
+            "clanId": "5481c4c8-b0fe-496a-b583-6890a677d5d5",
+            "memberType": "member"
+          }
+        }
+      }
+    ]
+  }
+}

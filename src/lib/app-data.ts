@@ -60,6 +60,8 @@ import {
 } from "./wrapped";
 import {
   fetchX4o2LeaderboardWallets,
+  fetchX4o2PumpLeaderboard,
+  fetchX4o2PumpUsersBatch,
   fetchX4o2TraderIdentity,
 } from "./x4o2/client";
 
@@ -743,6 +745,21 @@ export const getTraderBoardData = cache(
       x4o2Identities.map((id) => [id.walletAddress, id]),
     );
 
+    // Batch-resolve pump.fun usernames for all candidate CoinGecko wallets in 1 x4o2 call
+    const candidateWallets = new Set<string>();
+    for (const entry of tokenEntries) {
+      for (const tr of entry.traders) candidateWallets.add(tr.address);
+      for (const h of entry.topHolders ?? []) candidateWallets.add(h.address);
+    }
+    const pumpIdentities = await fetchX4o2PumpUsersBatch([
+      ...candidateWallets,
+    ]).catch(() => new Map<string, X4o2TraderIdentity>());
+    for (const [wallet, id] of pumpIdentities) {
+      if (!x4o2ByWallet.has(wallet)) {
+        x4o2ByWallet.set(wallet, id);
+      }
+    }
+
     const snapshot = buildTraderBoardSnapshot({
       period,
       asOfIso,
@@ -939,8 +956,8 @@ export const getMarketWrappedData = cache(
       allTimeSummary.biggestRug;
 
     const rawByAddr = new Map(tokens.map((t) => [t.tokenAddress, t]));
-    const [featuredSurvivor, featuredCasualty, traderBoard] = await Promise.all(
-      [
+    const [featuredSurvivor, featuredCasualty, traderBoard, pumpLeaderboard] =
+      await Promise.all([
         buildFeaturedSpotlight(
           survivorCandidate,
           survivorCandidate
@@ -956,8 +973,8 @@ export const getMarketWrappedData = cache(
           storage,
         ),
         getTraderBoardData(period),
-      ],
-    );
+        fetchX4o2PumpLeaderboard(period, 3).catch(() => []),
+      ]);
 
     const sampleWallets: MarketWrappedData["sampleWallets"] = [];
     const seenSamples = new Set<string>();
@@ -972,6 +989,22 @@ export const getMarketWrappedData = cache(
       seenSamples.add(address);
       sampleWallets.push({ address, label, sublabel, pnlUsd, kind });
     };
+
+    // Lead with a live verified pump.fun #1 trader (via x4o2) when configured!
+    const topPump = pumpLeaderboard[0];
+    if (topPump) {
+      addSample(
+        topPump.walletAddress,
+        topPump.identity?.handle
+          ? `@${topPump.identity.handle} (x4o2)`
+          : "Pump #1 (x4o2)",
+        topPump.topSymbol
+          ? `pump.fun #${topPump.rank} · $${topPump.topSymbol.replace(/^\$+/, "")}`
+          : `pump.fun #${topPump.rank}`,
+        topPump.pnlUsd,
+        "winner",
+      );
+    }
 
     const humanWinners =
       traderBoard?.winners.filter((w) => !w.isZeroBuyInsider) ?? [];
