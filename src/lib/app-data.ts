@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { detectApiTier } from "./coingecko";
 import {
   LAUNCHPAD_BY_SLUG,
@@ -10,8 +11,10 @@ import {
   type LaunchpadPageData,
   type LaunchpadSlug,
   type ScoringFormulaSpec,
+  type SyncRunRecord,
   type TokenDirectoryEntry,
   type TokenPageData,
+  type TokenWithOutcome,
   buildTierCapabilityReport,
 } from "./contracts";
 import {
@@ -29,7 +32,25 @@ import {
   summarizeOverallOutcomeCounts,
   type TrenchToken,
 } from "./scoring";
-import { getStorage } from "./storage";
+import { getStorage, isPostgresConfigured } from "./storage";
+
+const CORE_SNAPSHOT_TTL_MS = 5 * 60_000;
+
+interface CoreSnapshot {
+  latestSync: SyncRunRecord | null;
+  tokens: TokenWithOutcome[];
+  dailyCandleCountByPool: Map<string, number>;
+  solPriceUsd: number | null;
+  fetchedAtMs: number;
+}
+
+let cachedCoreSnapshot: CoreSnapshot | null = null;
+let inflightCoreSnapshot: Promise<CoreSnapshot> | null = null;
+
+export function invalidateAppDataCache(): void {
+  cachedCoreSnapshot = null;
+  inflightCoreSnapshot = null;
+}
 
 async function getReadyStorage() {
   const storage = getStorage();
@@ -48,6 +69,58 @@ async function resolveSolPriceUsd(
   if (!meta) return null;
   const parsed = Number(meta);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+async function loadCoreSnapshot(): Promise<CoreSnapshot> {
+  const useMemoryTtl =
+    process.env.NODE_ENV === "production" || isPostgresConfigured();
+  const now = Date.now();
+  if (
+    useMemoryTtl &&
+    cachedCoreSnapshot &&
+    now - cachedCoreSnapshot.fetchedAtMs < CORE_SNAPSHOT_TTL_MS
+  ) {
+    return cachedCoreSnapshot;
+  }
+  if (inflightCoreSnapshot) {
+    return inflightCoreSnapshot;
+  }
+  inflightCoreSnapshot = (async () => {
+    const storage = await getReadyStorage();
+    const [latestSync, tokens, dailyCandleCountByPool] = await Promise.all([
+      storage.getLatestSyncRun(),
+      storage.listTokensWithOutcomes(),
+      storage.countOhlcvCandlesByPool("day"),
+    ]);
+    const solPriceUsd = await resolveSolPriceUsd(
+      storage,
+      latestSync?.solPriceUsd,
+    );
+    const snapshot: CoreSnapshot = {
+      latestSync,
+      tokens,
+      dailyCandleCountByPool,
+      solPriceUsd,
+      fetchedAtMs: Date.now(),
+    };
+    if (useMemoryTtl) {
+      cachedCoreSnapshot = snapshot;
+    }
+    return snapshot;
+  })().finally(() => {
+    inflightCoreSnapshot = null;
+  });
+  return inflightCoreSnapshot;
+}
+
+export async function getSitemapTokens(
+  limit = 80,
+): Promise<Array<{ tokenAddress: string; snapshotAt: string | null }>> {
+  const { tokens } = await loadCoreSnapshot();
+  return tokens.slice(0, limit).map((t) => ({
+    tokenAddress: t.tokenAddress,
+    snapshotAt: t.snapshotAt ?? null,
+  }));
 }
 
 function toTokenDirectory(
@@ -74,20 +147,16 @@ export function getScoringFormulaSpec(): ScoringFormulaSpec {
   return SCORING_FORMULA_SPEC;
 }
 
-export async function getDashboardData(): Promise<DashboardPageData> {
-  const storage = await getReadyStorage();
-  const [latestSync, tokens, dailyCandleCountByPool] = await Promise.all([
-    storage.getLatestSyncRun(),
-    storage.listTokensWithOutcomes(),
-    storage.countOhlcvCandlesByPool("day"),
-  ]);
+export const getDashboardData = cache(
+  async (): Promise<DashboardPageData> => {
+    const { latestSync, tokens, dailyCandleCountByPool, solPriceUsd } =
+      await loadCoreSnapshot();
 
-  const tier = detectApiTier();
-  const tierReport = buildTierCapabilityReport(tier);
-  const solPriceUsd = await resolveSolPriceUsd(storage, latestSync?.solPriceUsd);
-  const asOfIso =
-    latestSync?.finishedAt ??
-    (tokens.length > 0 ? tokens[0].snapshotAt : null);
+    const tier = detectApiTier();
+    const tierReport = buildTierCapabilityReport(tier);
+    const asOfIso =
+      latestSync?.finishedAt ??
+      (tokens.length > 0 ? tokens[0].snapshotAt : null);
 
   const outcomes = tokens.map((t) => t.outcome);
   const overallOutcomeCounts = summarizeOverallOutcomeCounts(tokens);
@@ -165,7 +234,7 @@ export async function getDashboardData(): Promise<DashboardPageData> {
     copycatSwarms,
     launchpadTrenchRows,
   };
-}
+});
 
 function emptyLeaderboardRow(slug: LaunchpadSlug): LaunchpadLeaderboardRow {
   const lp = LAUNCHPAD_BY_SLUG[slug];
@@ -193,26 +262,24 @@ function emptyLeaderboardRow(slug: LaunchpadSlug): LaunchpadLeaderboardRow {
   };
 }
 
-export async function getLaunchpadPageData(
-  slug: LaunchpadSlug,
-): Promise<LaunchpadPageData | null> {
-  const launchpad = LAUNCHPAD_BY_SLUG[slug];
-  if (!launchpad) return null;
+export const getLaunchpadPageData = cache(
+  async (slug: LaunchpadSlug): Promise<LaunchpadPageData | null> => {
+    const launchpad = LAUNCHPAD_BY_SLUG[slug];
+    if (!launchpad) return null;
 
-  const storage = await getReadyStorage();
-  const [latestSync, allTokens, dailyCandleCountByPool] = await Promise.all([
-    storage.getLatestSyncRun(),
-    storage.listTokensWithOutcomes(),
-    storage.countOhlcvCandlesByPool("day"),
-  ]);
+    const {
+      latestSync,
+      tokens: allTokens,
+      dailyCandleCountByPool,
+      solPriceUsd,
+    } = await loadCoreSnapshot();
 
-  const tokens = allTokens.filter((t) => t.launchpadSlug === slug);
-  const tier = detectApiTier();
-  const tierReport = buildTierCapabilityReport(tier);
-  const solPriceUsd = await resolveSolPriceUsd(storage, latestSync?.solPriceUsd);
-  const asOfIso =
-    latestSync?.finishedAt ??
-    (tokens.length > 0 ? tokens[0].snapshotAt : null);
+    const tokens = allTokens.filter((t) => t.launchpadSlug === slug);
+    const tier = detectApiTier();
+    const tierReport = buildTierCapabilityReport(tier);
+    const asOfIso =
+      latestSync?.finishedAt ??
+      (tokens.length > 0 ? tokens[0].snapshotAt : null);
 
   const board = buildLaunchpadLeaderboard(tokens);
   const summary =
@@ -264,38 +331,34 @@ export async function getLaunchpadPageData(
     formulaSpec: SCORING_FORMULA_SPEC,
     tokenDirectory: toTokenDirectory(allTrenchTokens),
   };
-}
+});
 
-export async function getTokenPageData(
-  address: string,
-): Promise<TokenPageData | null> {
-  const storage = await getReadyStorage();
-  const token = await storage.getTokenWithOutcome(address);
-  if (!token) return null;
+export const getTokenPageData = cache(
+  async (address: string): Promise<TokenPageData | null> => {
+    const {
+      latestSync,
+      tokens: allTokens,
+      dailyCandleCountByPool,
+      solPriceUsd,
+    } = await loadCoreSnapshot();
+    const storage = await getReadyStorage();
+    const token =
+      allTokens.find((t) => t.tokenAddress === address) ??
+      (await storage.getTokenWithOutcome(address));
+    if (!token) return null;
 
-  const launchpad = LAUNCHPAD_BY_SLUG[token.launchpadSlug];
-  if (!launchpad) return null;
+    const launchpad = LAUNCHPAD_BY_SLUG[token.launchpadSlug];
+    if (!launchpad) return null;
 
-  const [
-    latestSync,
-    allTokens,
-    dailyOhlcv,
-    hourlyOhlcv,
-    snapshots,
-    dailyCandleCountByPool,
-  ] = await Promise.all([
-    storage.getLatestSyncRun(),
-    storage.listTokensWithOutcomes(),
-    storage.getOhlcvCandles(token.poolAddress, "day"),
-    storage.getOhlcvCandles(token.poolAddress, "hour"),
-    storage.getSnapshots(token.tokenAddress),
-    storage.countOhlcvCandlesByPool("day"),
-  ]);
+    const [dailyOhlcv, hourlyOhlcv, snapshots] = await Promise.all([
+      storage.getOhlcvCandles(token.poolAddress, "day"),
+      storage.getOhlcvCandles(token.poolAddress, "hour"),
+      storage.getSnapshots(token.tokenAddress),
+    ]);
 
-  const tier = detectApiTier();
-  const tierReport = buildTierCapabilityReport(tier);
-  const solPriceUsd = await resolveSolPriceUsd(storage, latestSync?.solPriceUsd);
-  const asOfIso = latestSync?.finishedAt ?? token.snapshotAt;
+    const tier = detectApiTier();
+    const tierReport = buildTierCapabilityReport(tier);
+    const asOfIso = latestSync?.finishedAt ?? token.snapshotAt;
 
   const classifyOptions = { dailyCandleCountByPool };
   const allTrenchTokens = classifyTrenchTokens(
@@ -330,7 +393,7 @@ export async function getTokenPageData(
     formulaSpec: SCORING_FORMULA_SPEC,
     tokenDirectory: toTokenDirectory(allTrenchTokens),
   };
-}
+});
 
 export async function getLaunchpadOgData(
   slug: LaunchpadSlug,
@@ -346,15 +409,10 @@ export async function getLaunchpadOgData(
   };
 }
 
-export async function getCohortOgData(
-  cohortKey: string,
-): Promise<CohortOgData | null> {
-  const storage = await getReadyStorage();
-  const [latestSync, tokens, dailyCandleCountByPool] = await Promise.all([
-    storage.getLatestSyncRun(),
-    storage.listTokensWithOutcomes(),
-    storage.countOhlcvCandlesByPool("day"),
-  ]);
+export const getCohortOgData = cache(
+  async (cohortKey: string): Promise<CohortOgData | null> => {
+    const { latestSync, tokens, dailyCandleCountByPool } =
+      await loadCoreSnapshot();
 
   if (tokens.length === 0) return null;
 
@@ -412,4 +470,4 @@ export async function getCohortOgData(
     tier,
     topLaunchpads,
   };
-}
+});

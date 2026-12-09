@@ -1,12 +1,12 @@
 import type { MetadataRoute } from "next";
+import { getSitemapTokens } from "@/lib/app-data";
 import { SOLANA_LAUNCHPADS } from "@/lib/contracts";
-import { getStorage } from "@/lib/storage";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 21600;
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||
-  "https://dayinthetrenches.vercel.app";
+  "https://dayinthetrenches.xyz";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
@@ -32,9 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const storage = getStorage();
-    await storage.init();
-    const tokens = await storage.listTokensWithOutcomes({ limit: 80 });
+    const tokens = await getSitemapTokens(80);
     for (const token of tokens) {
       entries.push({
         url: `${SITE_URL}/token/${token.tokenAddress}`,

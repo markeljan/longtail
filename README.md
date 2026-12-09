@@ -14,8 +14,8 @@ Launchpad Survival turns live Solana launchpad pool data from CoinGecko and Geck
 
 Every single token, launch timestamp, clone swarm, rug signal, and survival metric comes strictly from verified CoinGecko / GeckoTerminal API responses persisted in Neon Postgres (production) or local SQLite (zero-config local runs)—never fabricated baselines.
 
-- **Live Production App:** [https://dayinthetrenches.vercel.app](https://dayinthetrenches.vercel.app)
-- **Trench Report View:** [https://dayinthetrenches.vercel.app/?mode=report](https://dayinthetrenches.vercel.app/?mode=report)
+- **Live Production App:** [https://dayinthetrenches.xyz](https://dayinthetrenches.xyz)
+- **Trench Report View:** [https://dayinthetrenches.xyz/?mode=report](https://dayinthetrenches.xyz/?mode=report)
 - **Hackathon brief & judging rules:** [docs/BRIEF.md](docs/BRIEF.md)
 - **Verified endpoint & tier matrix:** [docs/api-matrix.md](docs/api-matrix.md)
 - **Scoring & cohort methodology:** [docs/METHODOLOGY.md](docs/METHODOLOGY.md)

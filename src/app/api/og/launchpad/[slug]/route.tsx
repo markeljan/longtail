@@ -4,7 +4,13 @@ import { isLaunchpadSlug } from "@/lib/contracts";
 import { TrenchShareCard } from "@/components/TrenchReportView";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const revalidate = 21600;
+
+const OG_CACHE_HEADERS = {
+  "Cache-Control":
+    "public, max-age=300, s-maxage=21600, stale-while-revalidate=86400",
+  "CDN-Cache-Control": "public, s-maxage=21600, stale-while-revalidate=86400",
+};
 
 export async function GET(
   _request: Request,
@@ -21,6 +27,6 @@ export async function GET(
       launchpad={data.launchpad.shortName}
       date={data.asOfDate}
     />,
-    { width: 1200, height: 630 },
+    { width: 1200, height: 630, headers: OG_CACHE_HEADERS },
   );
 }

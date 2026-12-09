@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import {
+  Suspense,
   memo,
   useCallback,
   useEffect,
@@ -50,6 +51,15 @@ interface Props {
   initialSector?: string;
 }
 
+function UrlQuerySync({ onSync }: { onSync: (qs: string) => void }) {
+  const params = useSearchParams();
+  const serialized = params ? params.toString() : "";
+  useEffect(() => {
+    onSync(serialized);
+  }, [serialized, onSync]);
+  return null;
+}
+
 export function SimulationShell({
   tokens,
   rows,
@@ -59,7 +69,11 @@ export function SimulationShell({
   initialMode,
   initialSector,
 }: Props) {
-  const query = useSearchParams();
+  const [queryString, setQueryString] = useState<string | null>(null);
+  const query = useMemo(
+    () => (queryString !== null ? new URLSearchParams(queryString) : null),
+    [queryString],
+  );
   const mode = query ? query.get("mode") : initialMode;
   const report = mode === "report" || mode === "analyst";
   const scopeParam = query ? query.get("sector") : initialSector;
@@ -69,8 +83,10 @@ export function SimulationShell({
     const url = new URL(window.location.href);
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
-    if (url.href !== window.location.href)
+    if (url.href !== window.location.href) {
       window.history.pushState(null, "", url);
+      setQueryString(url.searchParams.toString());
+    }
   }
   const scopedTokens = useMemo(
     () => (sector === "all" ? tokens : filterSectorTokens(tokens, sector)),
@@ -96,6 +112,9 @@ export function SimulationShell({
   const inactive = "text-text-secondary hover:bg-bg-surface";
   return (
     <>
+      <Suspense fallback={null}>
+        <UrlQuerySync onSync={setQueryString} />
+      </Suspense>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-hairline pb-4">
         <div className="flex border border-border-strong bg-bg-recessed font-display text-sm font-semibold uppercase tracking-wide [&_button]:flex [&_button]:items-center [&_button]:gap-2 [&_button]:px-4 [&_button]:py-2">
           <button

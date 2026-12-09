@@ -4,7 +4,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getDashboardData } from "@/lib/app-data";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 21600;
 const description =
   "Replay Solana launches by UTC launch time and inspect the survivors, rugged pools and duplicate tickers in synced CoinGecko and GeckoTerminal snapshots.";
 export const metadata: Metadata = {
@@ -44,12 +44,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function HomePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ mode?: string; sector?: string }>;
-}) {
-  const [data, params] = await Promise.all([getDashboardData(), searchParams]);
+export default async function HomePage() {
+  const data = await getDashboardData();
   return (
     <>
       <SiteHeader
@@ -64,8 +60,6 @@ export default async function HomePage({
           summary={data.trenchSummary}
           swarms={data.copycatSwarms}
           formula={data.formulaSpec}
-          initialMode={params.mode}
-          initialSector={params.sector}
         />
       </main>
       <SiteFooter />

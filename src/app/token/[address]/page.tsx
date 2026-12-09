@@ -21,7 +21,10 @@ import {
   getHeadlineSurvivorBlockers,
 } from "@/lib/scoring/trench";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 21600;
+export function generateStaticParams() {
+  return [];
+}
 type Props = { params: Promise<{ address: string }> };
 const labels = {
   survivor: "SURVIVOR",

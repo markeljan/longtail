@@ -1,4 +1,6 @@
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import { invalidateAppDataCache } from "@/lib/app-data";
 import { runSync } from "../../../../../scripts/sync";
 
 export const runtime = "nodejs";
@@ -19,6 +21,9 @@ export async function GET(request: NextRequest) {
       fromFixtures: false,
       enrichLimit: 40,
     });
+    invalidateAppDataCache();
+    revalidatePath("/", "layout");
+    revalidatePath("/sitemap.xml");
     return NextResponse.json({
       ok: summary.status !== "error",
       tier: summary.tier,

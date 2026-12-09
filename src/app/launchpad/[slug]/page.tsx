@@ -13,7 +13,10 @@ import {
 import { getLaunchpadPageData } from "@/lib/app-data";
 import { LAUNCHPAD_BY_SLUG, isLaunchpadSlug } from "@/lib/contracts";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 21600;
+export function generateStaticParams() {
+  return [];
+}
 type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;

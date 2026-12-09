@@ -291,6 +291,12 @@ export class PostgresStorageAdapter implements StorageAdapter {
   async init(): Promise<void> {
     if (!this.initPromise) {
       this.initPromise = (async () => {
+        const probe = await this.queryRows(
+          "SELECT to_regclass('public.scored_outcomes') AS ready",
+        );
+        if (probe[0]?.ready) {
+          return;
+        }
         for (const stmt of SCHEMA_STATEMENTS) {
           await this.queryRows(stmt);
         }

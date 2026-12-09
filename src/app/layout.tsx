@@ -26,7 +26,7 @@ const martianMono = Martian_Mono({
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||
-  "https://dayinthetrenches.vercel.app";
+  "https://dayinthetrenches.xyz";
 
 const SITE_NAME = "A Day in the Trenches — Launchpad Survival";
 const SITE_DESCRIPTION =
