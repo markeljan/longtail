@@ -8,6 +8,7 @@ import {
   ExternalLink,
   Image as ImageIcon,
   RefreshCw,
+  Share2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CoinGeckoAttribution } from "./CoinGeckoAttribution";
@@ -16,6 +17,8 @@ interface ShareCardPreviewProps {
   title: string;
   subtitle: string;
   imagePath: string;
+  pagePath?: string;
+  xShareText?: string;
   downloadFilename?: string;
 }
 
@@ -23,7 +26,7 @@ function deriveDownloadFilename(imagePath: string, custom?: string): string {
   if (custom) return custom;
   const cleaned = imagePath.split("?")[0] ?? "";
   const parts = cleaned.split("/").filter(Boolean);
-  const tail = parts.slice(-2).join("-") || "launchpad-survival-card";
+  const tail = parts.slice(-2).join("-") || "day-in-the-trenches-card";
   return `${tail}.png`;
 }
 
@@ -31,9 +34,11 @@ export function ShareCardPreview({
   title,
   subtitle,
   imagePath,
+  pagePath,
+  xShareText,
   downloadFilename,
 }: ShareCardPreviewProps) {
-  const [copied, setCopied] = useState(false);
+  const [copiedMode, setCopiedMode] = useState<"image" | "page" | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const timerRef = useRef<number | null>(null);
 
@@ -51,18 +56,20 @@ export function ShareCardPreview({
     };
   }, []);
 
-  async function handleCopyUrl() {
+  async function handleCopy(targetPath: string, mode: "image" | "page") {
     try {
       const origin =
-        typeof window !== "undefined" ? window.location.origin : "";
-      await navigator.clipboard.writeText(`${origin}${imagePath}`);
-      setCopied(true);
+        typeof window !== "undefined"
+          ? window.location.origin
+          : "https://dayinthetrenches.xyz";
+      await navigator.clipboard.writeText(`${origin}${targetPath}`);
+      setCopiedMode(mode);
       if (timerRef.current !== null) {
         window.clearTimeout(timerRef.current);
       }
-      timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+      timerRef.current = window.setTimeout(() => setCopiedMode(null), 1800);
     } catch {
-      setCopied(false);
+      setCopiedMode(null);
     }
   }
 
@@ -70,9 +77,15 @@ export function ShareCardPreview({
     setReloadKey((prev) => prev + 1);
   }
 
+  const shareTargetUrl = pagePath
+    ? `https://dayinthetrenches.xyz${pagePath}`
+    : "https://dayinthetrenches.xyz";
+  const xIntentHref = xShareText
+    ? `https://twitter.com/intent/tweet?text=${encodeURIComponent(xShareText)}&url=${encodeURIComponent(shareTargetUrl)}`
+    : null;
+
   return (
     <section className="border border-border-strong bg-bg-surface">
-      {/* Header bar — heading leads without any eyebrow/kicker */}
       <div className="flex flex-col gap-3 border-b border-border-strong bg-bg-elevated px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -88,23 +101,58 @@ export function ShareCardPreview({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {pagePath ? (
+            <button
+              type="button"
+              onClick={() => handleCopy(pagePath, "page")}
+              className="inline-flex items-center gap-1.5 border border-border-strong bg-bg-recessed px-3 py-1.5 font-numeric text-[11px] font-medium uppercase tracking-wider text-text-primary transition-colors hover:border-accent-amber hover:text-accent-amber"
+            >
+              {copiedMode === "page" ? (
+                <>
+                  <Check
+                    className="h-3.5 w-3.5 text-status-thriving"
+                    aria-hidden="true"
+                  />
+                  <span className="text-status-thriving">Copied Link</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Copy Link</span>
+                </>
+              )}
+            </button>
+          ) : null}
+
+          {xIntentHref ? (
+            <a
+              href={xIntentHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 border border-border-strong bg-bg-recessed px-3 py-1.5 font-numeric text-[11px] font-medium uppercase tracking-wider text-text-primary transition-colors hover:border-accent-amber hover:text-accent-amber"
+            >
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Share on X</span>
+            </a>
+          ) : null}
+
           <button
             type="button"
-            onClick={handleCopyUrl}
+            onClick={() => handleCopy(imagePath, "image")}
             className="inline-flex items-center gap-1.5 border border-border-strong bg-bg-recessed px-3 py-1.5 font-numeric text-[11px] font-medium uppercase tracking-wider text-text-primary transition-colors hover:border-accent-amber hover:text-accent-amber"
           >
-            {copied ? (
+            {copiedMode === "image" ? (
               <>
                 <Check
                   className="h-3.5 w-3.5 text-status-thriving"
                   aria-hidden="true"
                 />
-                <span className="text-status-thriving">Copied URL</span>
+                <span className="text-status-thriving">Copied PNG URL</span>
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Copy Image URL</span>
+                <span>Copy PNG URL</span>
               </>
             )}
           </button>
@@ -132,7 +180,6 @@ export function ShareCardPreview({
         </div>
       </div>
 
-      {/* Bunker preview frame */}
       <div className="bg-bg-recessed p-3 sm:p-4">
         <ShareCardFrame
           key={previewSrc}
@@ -143,11 +190,10 @@ export function ShareCardPreview({
         />
       </div>
 
-      {/* Attribution footer */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline bg-bg-recessed px-4 py-2.5 sm:px-5">
         <CoinGeckoAttribution variant="compact" />
         <span className="font-numeric text-[11px] uppercase tracking-wider text-text-muted">
-          1200×630 PNG · Live Synced Snapshot
+          1200×630 PNG · Day in the Trenches
         </span>
       </div>
     </section>
@@ -175,7 +221,7 @@ function ShareCardFrame({
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 bg-bg-canvas px-6 text-center"
         >
           <span className="font-numeric text-xs uppercase tracking-wider text-text-secondary">
-            Rendering 1200×630 tactical PNG…
+            Rendering 1200×630 dispatch PNG…
           </span>
         </div>
       ) : null}

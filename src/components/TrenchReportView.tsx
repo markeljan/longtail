@@ -13,7 +13,7 @@ import { SwarmDetails, VerdictBadge } from "./TrenchBucketsExplorer";
 import { CoinGeckoAttribution } from "./CoinGeckoAttribution";
 import { formatPct } from "./Formatters";
 
-const title = "mb-4 font-display text-3xl font-semibold";
+const title = "mb-4 font-display text-3xl font-semibold uppercase tracking-wide";
 const headings = [
   "Launchpad",
   "Tracked",
@@ -73,7 +73,7 @@ export function TrenchReportView({
       </section>
       <section>
         <h2 className={title}>Launchpad Survival</h2>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto border border-border-hairline bg-bg-surface">
           <table className="w-full min-w-[620px] text-right text-sm">
             <thead className="bg-bg-elevated font-numeric text-xs text-text-secondary">
               <tr>
@@ -86,7 +86,7 @@ export function TrenchReportView({
             </thead>
             <tbody className="divide-y divide-border-hairline">
               {rows.map((row) => (
-                <tr key={row.launchpadSlug} className="hover:bg-bg-surface">
+                <tr key={row.launchpadSlug} className="hover:bg-bg-elevated/50">
                   <th scope="row" className="text-left">
                     <Link
                       className="block p-3 text-accent-amber hover:underline"
@@ -133,7 +133,7 @@ export function TrenchReportView({
       </section>
       <section>
         <h2 className={title}>How We Classify</h2>
-        <div className="grid gap-px bg-border-hairline sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-px border border-border-hairline bg-border-hairline sm:grid-cols-2 lg:grid-cols-5">
           {verdicts.map((v) => (
             <article key={v} className="bg-bg-surface p-4">
               <VerdictBadge
@@ -160,143 +160,6 @@ export function TrenchReportView({
           <p className="text-text-secondary">{formula.reweightingPolicy}</p>
         </details>
       </section>
-    </div>
-  );
-}
-
-/** Print layout shared by the cohort and launchpad image routes. */
-export function TrenchShareCard({
-  summary,
-  launchpad,
-  date,
-}: {
-  summary?: TrenchDaySummary;
-  launchpad?: string;
-  date?: string;
-}) {
-  const headline = !summary?.totalTokens
-    ? "Awaiting synced launches"
-    : launchpad
-      ? `${launchpad} · ${summary.survivalRatePct}% of ${summary.totalTokens} tracked survived`
-      : `${summary.casualtyRatePct}% of ${summary.totalTokens} tracked launches fell`;
-  const sampleLine = summary?.totalTokens
-    ? `Sample of ${summary.totalTokens} launches tracked via GeckoTerminal${summary.sample.firstLaunchIso && summary.sample.lastLaunchIso ? `, launched ${summary.sample.firstLaunchIso.slice(0, 10)} → ${summary.sample.lastLaunchIso.slice(0, 10)}` : ""} · not every launch`
-    : null;
-  const counts = summary?.counts;
-  const stats = [
-    ["RUGS", counts?.rug, "#ee766c"],
-    ["COPYCATS", counts?.copycat, "#e8a828"],
-    ["DEAD & ZOMBIE", counts && counts.dead + counts.zombie, "#a7b19e"],
-    ["SURVIVORS", counts?.survivor, "#4aba6a"],
-  ] as const;
-  const highlights = [
-    [
-      "Top Survivor",
-      summary?.topSurvivor
-        ? `$${summary.topSurvivor.symbol}`
-        : summary?.counts.survivor
-          ? "None qualifies yet"
-          : null,
-    ],
-    ["Biggest Rug", summary?.biggestRug && `$${summary.biggestRug.symbol}`],
-    [
-      "Biggest Clone Swarm",
-      summary?.biggestSwarm &&
-        `$${summary.biggestSwarm.displaySymbol} × ${summary.biggestSwarm.count}`,
-    ],
-  ] as const;
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        width: "100%",
-        height: "100%",
-        justifyContent: "space-between",
-        padding: "38px 48px",
-        background: "#111410",
-        color: "#ece8dc",
-        fontFamily: "sans-serif",
-        borderTop: "8px solid #e8a828",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          fontSize: 62,
-          lineHeight: 1.04,
-          fontWeight: 700,
-          textTransform: "uppercase",
-          letterSpacing: -2,
-        }}
-      >
-        {headline}
-      </div>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          fontSize: 25,
-        }}
-      >
-        <span style={{ color: "#e8a828", fontWeight: 700 }}>
-          A DAY IN THE TRENCHES
-        </span>
-        <span>{date ?? "—"} · SOLANA</span>
-      </div>
-      {sampleLine && (
-        <div style={{ display: "flex", fontSize: 19, color: "#a7b19e" }}>
-          {sampleLine}
-        </div>
-      )}
-      <div style={{ display: "flex", gap: 4 }}>
-        {stats.map(([label, value, color]) => (
-          <div
-            key={label}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              flex: 1,
-              background: "#1f261c",
-              padding: "16px 20px",
-            }}
-          >
-            <span style={{ fontSize: 54, fontWeight: 700, color }}>
-              {value ?? "—"}
-            </span>
-            <span style={{ fontSize: 19 }}>{label}</span>
-          </div>
-        ))}
-      </div>
-      <div style={{ display: "flex", gap: 24 }}>
-        {highlights
-          .filter(([, v]) => v)
-          .map(([label, v]) => (
-            <div
-              key={label}
-              style={{ display: "flex", flex: 1, flexDirection: "column" }}
-            >
-              <span style={{ fontSize: 18, color: "#a7b19e" }}>{label}</span>
-              <span style={{ fontSize: 25 }}>
-                {v && v.length > 21 ? v.slice(0, 20) + "…" : v}
-              </span>
-            </div>
-          ))}
-      </div>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          paddingTop: 18,
-          borderTop: "1px solid #3b4635",
-          fontSize: 20,
-          color: "#a7b19e",
-        }}
-      >
-        <span>Launchpad Survival · dayinthetrenches.xyz</span>
-        <span>Data by CoinGecko API &amp; GeckoTerminal · Solana Onchain</span>
-      </div>
     </div>
   );
 }

@@ -1,16 +1,13 @@
 import { ImageResponse } from "next/og";
+import {
+  OG_CACHE_HEADERS,
+  TrenchCohortOgCard,
+} from "@/components/og/TrenchOgCards";
 import { getLaunchpadOgData } from "@/lib/app-data";
 import { isLaunchpadSlug } from "@/lib/contracts";
-import { TrenchShareCard } from "@/components/TrenchReportView";
 
 export const runtime = "nodejs";
 export const revalidate = 21600;
-
-const OG_CACHE_HEADERS = {
-  "Cache-Control":
-    "public, max-age=300, s-maxage=21600, stale-while-revalidate=86400",
-  "CDN-Cache-Control": "public, s-maxage=21600, stale-while-revalidate=86400",
-};
 
 export async function GET(
   _request: Request,
@@ -22,7 +19,7 @@ export async function GET(
   const data = await getLaunchpadOgData(slug);
   if (!data) return new Response("Launchpad data not found", { status: 404 });
   return new ImageResponse(
-    <TrenchShareCard
+    <TrenchCohortOgCard
       summary={data.trenchSummary}
       launchpad={data.launchpad.shortName}
       date={data.asOfDate}

@@ -9,7 +9,7 @@ import {
   type LaunchpadSlug,
   type OutcomeClass,
 } from "@/lib/contracts";
-import { BarricadeBar } from "./BarricadeBar";
+import { CoinGeckoAttribution } from "./CoinGeckoAttribution";
 import {
   formatCount,
   formatPct,
@@ -37,8 +37,51 @@ const OUTCOME_PALETTE: Record<OutcomeClass, string> = {
   thriving: "#4aba6a",
   surviving: "#4a90b8",
   zombie: "#d98a22",
-  dead: "#d13b30",
+  dead: "#e0483e",
 };
+
+function CohortMixStrip({ counts }: { counts: Record<OutcomeClass, number> }) {
+  const total =
+    counts.thriving + counts.surviving + counts.zombie + counts.dead;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex h-2.5 w-full overflow-hidden border border-border-hairline bg-bg-recessed">
+        {total > 0
+          ? OUTCOME_KEYS.map((key) => {
+              const count = counts[key];
+              if (count <= 0) return null;
+              const pct = (count / total) * 100;
+              return (
+                <div
+                  key={key}
+                  style={{
+                    width: `${pct}%`,
+                    backgroundColor: OUTCOME_PALETTE[key],
+                  }}
+                  title={`${OUTCOME_CLASS_META[key].label}: ${count}`}
+                />
+              );
+            })
+          : null}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-numeric text-[10px] text-text-secondary">
+        {OUTCOME_KEYS.map((key) => (
+          <span key={key} className="inline-flex items-center gap-1">
+            <span
+              className="inline-block h-1.5 w-1.5"
+              style={{ backgroundColor: OUTCOME_PALETTE[key] }}
+              aria-hidden="true"
+            />
+            <span>
+              {OUTCOME_CLASS_META[key].shortLabel} {counts[key]}
+            </span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function CohortSurvivalChart({
   weeklyCohorts,
@@ -70,7 +113,7 @@ export function CohortSurvivalChart({
         : null;
 
   const inspectedCohort =
-    activeIndex !== null ? activeCohorts[activeIndex] ?? null : null;
+    activeIndex !== null ? (activeCohorts[activeIndex] ?? null) : null;
 
   const maxTokens = useMemo(() => {
     const m = Math.max(...activeCohorts.map((c) => c.tokenCount), 0);
@@ -232,14 +275,13 @@ export function CohortSurvivalChart({
         <div className="grid divide-y divide-border-hairline lg:grid-cols-[minmax(0,1fr)_300px] lg:divide-x lg:divide-y-0">
           {/* SVG Chart Panel */}
           <div className="min-w-0 p-4 sm:p-5">
-            <div className="w-full overflow-x-auto bg-bg-recessed border border-border-hairline p-2">
+            <div className="w-full overflow-x-auto border border-border-hairline bg-bg-recessed p-2">
               <svg
                 viewBox={`0 0 ${width} ${height}`}
                 className="h-auto w-full min-w-[540px] select-none"
                 role="img"
                 aria-label="Cohort survival chart"
               >
-                {/* Horizontal olive-iron gridlines */}
                 {yTicks.map((tick, idx) => (
                   <g key={idx}>
                     <line
@@ -463,7 +505,6 @@ export function CohortSurvivalChart({
               </svg>
             </div>
 
-            {/* Chart legend */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-numeric text-[11px] uppercase tracking-wider text-text-secondary">
               {selectedMetric === "outcomes" ? (
                 <div className="flex flex-wrap items-center gap-3">
@@ -518,11 +559,7 @@ export function CohortSurvivalChart({
                   </span>
                 </div>
 
-                <BarricadeBar
-                  counts={inspectedCohort.outcomeCounts}
-                  size="sm"
-                  showLegend
-                />
+                <CohortMixStrip counts={inspectedCohort.outcomeCounts} />
 
                 <dl className="grid grid-cols-2 gap-px border border-border-hairline bg-border-hairline text-xs">
                   <div className="bg-bg-surface p-2.5">
@@ -591,6 +628,10 @@ export function CohortSurvivalChart({
           </aside>
         </div>
       )}
+
+      <div className="border-t border-border-hairline bg-bg-recessed px-4 py-2 sm:px-5">
+        <CoinGeckoAttribution variant="compact" />
+      </div>
     </div>
   );
 }
