@@ -4,18 +4,113 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  parseOnchainCategories,
   parseOhlcvResponse,
+  parsePoolListToTokenRecords,
   parsePoolToTokenRecord,
+  parseSolMarketChart,
+  parseTokenHoldersChart,
   parseTokenInfoResponse,
+  parseTokenTopTraders,
   RawOhlcvResponseSchema,
+  RawPoolListResponseSchema,
   RawSinglePoolResponseSchema,
   RawTokenInfoResponseSchema,
 } from "@/lib/coingecko";
 import type { ScoredTokenOutcome, TokenSnapshotPoint } from "@/lib/contracts";
 import { createSqliteStorage } from "@/lib/storage";
-import { runSync } from "../../scripts/sync";
+import categories from "../../fixtures/coingecko/cg-onchain-categories.json";
+import solChart from "../../fixtures/coingecko/cg-sol-market-chart.json";
+import holdersChart7d from "../../fixtures/coingecko/cg-token-holders-chart-7d.json";
+import holdersChart30d from "../../fixtures/coingecko/cg-token-holders-chart.json";
+import topTraders from "../../fixtures/coingecko/cg-token-top-traders.json";
+import topHolders from "../../fixtures/coingecko/cg-top-holders-pnl.json";
+import { runSync, selectEnrichmentSample } from "../../scripts/sync";
 
 const FIXTURES_DIR = path.resolve(process.cwd(), "fixtures", "coingecko");
+
+describe("overhaul storage", () => {
+  test("round-trips recorded holder charts and top traders independently", async () => {
+    const storage = createSqliteStorage(":memory:");
+    const address = holdersChart30d.meta.token.address;
+    const points30d = parseTokenHoldersChart(holdersChart30d);
+    const points7d = parseTokenHoldersChart(holdersChart7d);
+    const traders = parseTokenTopTraders(topTraders);
+    const fetchedAt = topHolders.data.attributes.last_updated_at;
+
+    try {
+      expect(await storage.getTokenHoldersChart(address, "30")).toBeNull();
+      expect(await storage.getTokenTopTraders(address)).toBeNull();
+      await storage.upsertTokenHoldersChart(address, "30", points30d, fetchedAt);
+      await storage.upsertTokenHoldersChart(address, "7", points7d, fetchedAt);
+      await storage.upsertTokenTopTraders(address, traders, fetchedAt);
+      expect(await storage.getTokenHoldersChart(address, "30")).toEqual({ points: points30d, fetchedAt });
+      expect(await storage.getTokenHoldersChart(address, "7")).toEqual({ points: points7d, fetchedAt });
+      expect(await storage.getTokenTopTraders(address)).toEqual({ traders, fetchedAt });
+
+      const older = points30d[0].timestampIso;
+      await storage.upsertTokenHoldersChart(address, "30", points30d.slice(0, 1), older);
+      await storage.upsertTokenTopTraders(address, traders.slice(0, 1), older);
+      expect(await storage.getTokenHoldersChart(address, "30")).toEqual({ points: points30d, fetchedAt });
+      expect(await storage.getTokenTopTraders(address)).toEqual({ traders, fetchedAt });
+    } finally {
+      await storage.close();
+    }
+  });
+
+  test("fixture sync persists new data and ranks literal case-insensitive token search matches", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "longtail-overhaul-sync-"));
+    const dbPath = path.join(tmpDir, "sync.db");
+    const storage = createSqliteStorage(dbPath);
+
+    try {
+      const summary = await runSync({ fromFixtures: true, rescoreOnly: false, dbPath });
+      expect(summary.status).toBe("success");
+      const chartJson = await storage.getMetadata("sol_market_chart_30d");
+      expect(JSON.parse(chartJson!)).toMatchObject({
+        points: parseSolMarketChart(solChart)?.points,
+        returnPct30d: parseSolMarketChart(solChart)?.returnPct30d,
+      });
+      const categoriesJson = await storage.getMetadata("onchain_categories");
+      expect(JSON.parse(categoriesJson!)).toEqual(parseOnchainCategories(categories));
+      const address = holdersChart30d.meta.token.address;
+      expect((await storage.getTokenHoldersChart(address, "30"))?.points).toEqual(parseTokenHoldersChart(holdersChart30d));
+      expect((await storage.getTokenTopTraders(address))?.traders).toEqual(parseTokenTopTraders(topTraders));
+
+      const token = (await storage.searchTokens("CLAUDIA"))[0];
+      expect(token.symbol.toLowerCase()).toContain("claudia");
+      const casing = await storage.searchTokens(token.tokenAddress.toLowerCase());
+      expect(casing.map((entry) => entry.tokenAddress)).toContain(token.tokenAddress);
+      const name = await storage.searchTokens(token.name.toUpperCase());
+      expect(name.map((entry) => entry.tokenAddress)).toContain(token.tokenAddress);
+      expect(await storage.searchTokens("%_%")).toEqual([]);
+      const results = await storage.searchTokens("pump");
+      expect(results).toHaveLength(10);
+      expect(results).toEqual([...results].sort((a, b) => b.score - a.score || b.reserveUsd - a.reserveUsd));
+      expect(await storage.searchTokens("pump", 1)).toEqual(results.slice(0, 1));
+    } finally {
+      await storage.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test("small enrichment samples prioritize both global volume and reserve", () => {
+    const snapshotAt = topHolders.data.attributes.last_updated_at;
+    const rawPools = RawPoolListResponseSchema.parse(readFixture("gt-dex-pump-fun-pools.json"));
+    const otherPools = RawPoolListResponseSchema.parse(readFixture("gt-dex-pumpswap-pools.json"));
+    const opts = { dataSource: "geckoterminal-public", snapshotAt } as const;
+    const tokens = [
+      ...parsePoolListToTokenRecords(rawPools, opts),
+      ...parsePoolListToTokenRecords(otherPools, opts),
+    ];
+    const byVolume = [...tokens].sort((a, b) => b.volume24hUsd - a.volume24hUsd || b.reserveUsd - a.reserveUsd);
+    const byReserve = [...tokens].sort((a, b) => b.reserveUsd - a.reserveUsd || b.volume24hUsd - a.volume24hUsd);
+    const picked = selectEnrichmentSample(tokens, 2);
+    expect(picked).toHaveLength(2);
+    expect(picked[0]).toBe(byVolume[0]);
+    expect(picked).toContain(byReserve[0]);
+  });
+});
 
 function readFixture(fileName: string): unknown {
   return JSON.parse(

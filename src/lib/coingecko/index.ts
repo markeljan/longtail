@@ -10,6 +10,22 @@ export {
 } from "./client";
 
 export {
+  parseBatchTokenPrices,
+  parseOnchainCategories,
+  parseSolMarketChart,
+  parseTokenHoldersChart,
+  parseTokenTopTraders,
+  parseWalletBalances,
+  parseWalletPnl,
+  parseWalletTradesPage,
+  RawBatchTokenPricesResponseSchema,
+  RawOnchainCategoriesResponseSchema,
+  RawSolMarketChartResponseSchema,
+  RawTokenHoldersChartResponseSchema,
+  RawTokenTopTradersResponseSchema,
+  RawWalletBalancesResponseSchema,
+  RawWalletPnlResponseSchema,
+  RawWalletTradesResponseSchema,
   parseDexesResponse,
   parseNullableNumber,
   parseOhlcvResponse,

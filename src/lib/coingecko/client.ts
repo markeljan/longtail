@@ -1,12 +1,28 @@
 import type {
   ApiTier,
+  BatchTokenPriceEntry,
   DataSourceTag,
+  HolderChartPoint,
   OhlcvCandle,
+  OnchainCategoryEntry,
+  SolMarketChart,
   StorageAdapter,
   TokenSecurityAndHolders,
+  TokenTopTraderEntry,
   TopHolderEntry,
+  WalletBalancesRecord,
+  WalletPnlRecord,
+  WalletTradesPage,
 } from "../contracts";
 import {
+  parseBatchTokenPrices,
+  parseOnchainCategories,
+  parseSolMarketChart,
+  parseTokenHoldersChart,
+  parseTokenTopTraders,
+  parseWalletBalances,
+  parseWalletPnl,
+  parseWalletTradesPage,
   parseDexesResponse,
   parseOhlcvResponse,
   parseTokenInfoResponse,
@@ -91,6 +107,8 @@ export interface CoinGeckoClientOptions {
   sleepImpl?: (ms: number) => Promise<void>;
   randomImpl?: () => number;
   onWarn?: (message: string) => void;
+  signal?: AbortSignal;
+  requestTimeoutMs?: number;
 }
 
 function defaultSleep(ms: number): Promise<void> {
@@ -167,6 +185,8 @@ export class CoinGeckoClient {
   private readonly sleepImpl: (ms: number) => Promise<void>;
   private readonly randomImpl: () => number;
   private readonly onWarn: (message: string) => void;
+  private readonly signal?: AbortSignal;
+  private readonly requestTimeoutMs?: number;
 
   private rateLimitChain: Promise<void> = Promise.resolve();
   private nextAllowedAtMs = 0;
@@ -200,6 +220,8 @@ export class CoinGeckoClient {
     this.sleepImpl = options.sleepImpl ?? defaultSleep;
     this.randomImpl = options.randomImpl ?? Math.random;
     this.onWarn = options.onWarn ?? ((msg) => console.warn(msg));
+    this.signal = options.signal;
+    this.requestTimeoutMs = options.requestTimeoutMs;
   }
 
   get tier(): ApiTier {
@@ -251,11 +273,13 @@ export class CoinGeckoClient {
 
   private async waitForRateSlot(): Promise<void> {
     const run = this.rateLimitChain.then(async () => {
+      this.signal?.throwIfAborted();
       const now = Date.now();
       const waitMs = this.nextAllowedAtMs - now;
       if (waitMs > 0) {
         await this.sleepImpl(waitMs);
       }
+      this.signal?.throwIfAborted();
       this.nextAllowedAtMs = Date.now() + this.minIntervalMs;
     });
     this.rateLimitChain = run.catch(() => undefined);
@@ -273,8 +297,9 @@ export class CoinGeckoClient {
     kind: "market" | "onchain",
     path: string,
     query?: URLSearchParams,
-    options: { allowNotFound?: boolean; ttlMs?: number } = {},
+    options: { allowNotFound?: boolean; analystOnly?: boolean; ttlMs?: number } = {},
   ): Promise<unknown | null> {
+    this.signal?.throwIfAborted();
     const initialTarget = this.buildRequestTarget(kind, path, query);
     const effectiveTtlMs = options.ttlMs ?? this.cacheTtlMs;
 
@@ -288,14 +313,25 @@ export class CoinGeckoClient {
     let demoFallbackAttempted = false;
 
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
-      const target = this.buildRequestTarget(kind, path, query);
+      this.signal?.throwIfAborted();
       await this.waitForRateSlot();
+      this.signal?.throwIfAborted();
+      if (options.analystOnly && this.currentTier !== "analyst") return null;
+      const target = this.buildRequestTarget(kind, path, query);
+      const timeout = this.requestTimeoutMs === undefined
+        ? undefined
+        : AbortSignal.timeout(this.requestTimeoutMs);
+      const signal = this.signal && timeout
+        ? AbortSignal.any([this.signal, timeout])
+        : this.signal ?? timeout;
 
       let response: Response;
       try {
         response = await this.fetchImpl(target.url, {
           method: "GET",
           headers: target.headers,
+          signal,
+          ...(options.ttlMs === 0 ? { cache: "no-store" as const } : {}),
         });
       } catch (err) {
         if (attempt < this.maxRetries) {
@@ -383,6 +419,125 @@ export class CoinGeckoClient {
       `Exhausted retries for ${path}`,
       { status: 429, endpoint: path },
     );
+  }
+
+  private async fetchAnalystJson(
+    path: string,
+    query: URLSearchParams,
+    ttlMs?: number,
+  ): Promise<unknown | null> {
+    if (this.currentTier !== "analyst") return null;
+    try {
+      return await this.fetchJson("onchain", path, query, {
+        allowNotFound: true,
+        analystOnly: true,
+        ttlMs,
+      });
+    } catch (err) {
+      if (
+        err instanceof CoinGeckoClientError &&
+        ([401, 402, 403].includes(err.status) ||
+          err.errorCode === 10002 || err.errorCode === 10005)
+      ) {
+        return null;
+      }
+      throw err;
+    }
+  }
+
+  async fetchWalletPnl(walletAddress: string, sort?: string): Promise<WalletPnlRecord | null> {
+    const query = new URLSearchParams({ networks: "solana" });
+    if (sort) query.set("sort", sort);
+    const raw = await this.fetchAnalystJson(
+      `/wallets/${encodeURIComponent(walletAddress)}/pnl`, query, 0,
+    );
+    return raw === null ? null : parseWalletPnl(raw);
+  }
+
+  async fetchWalletBalances(walletAddress: string): Promise<WalletBalancesRecord | null> {
+    const query = new URLSearchParams({ networks: "solana" });
+    const raw = await this.fetchAnalystJson(
+      `/wallets/${encodeURIComponent(walletAddress)}/balances`, query, 0,
+    );
+    return raw === null ? null : parseWalletBalances(raw);
+  }
+
+  async fetchWalletTradesPage(
+    walletAddress: string,
+    opts: { cursor?: string; from?: number; to?: number } = {},
+  ): Promise<WalletTradesPage> {
+    const query = new URLSearchParams();
+    if (opts.cursor) query.set("cursor", opts.cursor);
+    if (opts.from !== undefined && opts.to !== undefined) {
+      query.set("from", String(opts.from));
+      query.set("to", String(opts.to));
+    }
+    const raw = await this.fetchAnalystJson(
+      `/networks/solana/wallets/${encodeURIComponent(walletAddress)}/trades`, query, 0,
+    );
+    return raw === null ? { trades: [], nextCursor: null } : parseWalletTradesPage(raw);
+  }
+
+  async fetchTokenTopTraders(tokenAddress: string, traders = 20): Promise<TokenTopTraderEntry[]> {
+    const limit = Number.isFinite(traders) ? Math.max(1, Math.trunc(traders)) : 20;
+    const raw = await this.fetchAnalystJson(
+      `/networks/solana/tokens/${encodeURIComponent(tokenAddress)}/top_traders`,
+      new URLSearchParams({ traders: String(limit) }),
+    );
+    return raw === null ? [] : parseTokenTopTraders(raw);
+  }
+
+  async fetchTokenHoldersChart(
+    tokenAddress: string,
+    days: "7" | "30" | "max" = "30",
+  ): Promise<HolderChartPoint[]> {
+    const raw = await this.fetchAnalystJson(
+      `/networks/solana/tokens/${encodeURIComponent(tokenAddress)}/holders_chart`,
+      new URLSearchParams({ days }),
+    );
+    return raw === null ? [] : parseTokenHoldersChart(raw);
+  }
+
+  async fetchSolMarketChart(days = 30): Promise<SolMarketChart | null> {
+    const query = new URLSearchParams({
+      vs_currency: "usd",
+      days: String(days),
+      interval: "daily",
+    });
+    const raw = await this.fetchJson("market", "/coins/solana/market_chart", query);
+    return raw === null ? null : parseSolMarketChart(raw, days);
+  }
+
+  async fetchOnchainCategories(page = 1): Promise<OnchainCategoryEntry[]> {
+    const raw = await this.fetchAnalystJson(
+      "/categories",
+      new URLSearchParams({ page: String(page), sort: "h24_volume_usd_desc" }),
+    );
+    return raw === null ? [] : parseOnchainCategories(raw);
+  }
+
+  async fetchTokenPricesBatch(tokenAddresses: string[]): Promise<Map<string, BatchTokenPriceEntry>> {
+    const addresses = [...new Set(tokenAddresses)];
+    const prices = new Map<string, BatchTokenPriceEntry>();
+    const query = new URLSearchParams({
+      include_market_cap: "true",
+      include_24hr_vol: "true",
+      include_24hr_price_change: "true",
+      include_total_reserve_in_usd: "true",
+    });
+    for (let i = 0; i < addresses.length; i += 30) {
+      const chunk = addresses.slice(i, i + 30).map(encodeURIComponent).join(",");
+      const raw = await this.fetchJson(
+        "onchain", `/simple/networks/solana/token_price/${chunk}`, query,
+        { allowNotFound: true },
+      );
+      if (raw !== null) {
+        for (const [address, entry] of parseBatchTokenPrices(raw)) {
+          prices.set(address, entry);
+        }
+      }
+    }
+    return prices;
   }
 
   async getSolPriceUsd(): Promise<number | null> {
@@ -539,6 +694,7 @@ export class CoinGeckoClient {
     const clampedLimit = Math.min(Math.max(1, Math.trunc(limit)), 40);
     const query = new URLSearchParams({
       holders: String(clampedLimit),
+      include_pnl_details: "true",
     });
 
     try {
@@ -546,7 +702,7 @@ export class CoinGeckoClient {
         "onchain",
         `/networks/solana/tokens/${encodeURIComponent(tokenAddress)}/top_holders`,
         query,
-        { allowNotFound: true },
+        { allowNotFound: true, analystOnly: true },
       );
       if (!raw) {
         return null;

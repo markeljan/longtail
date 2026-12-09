@@ -3,6 +3,7 @@ import type {
   ApiTier,
   CacheEntryRecord,
   DataSourceTag,
+  HolderChartPoint,
   LaunchpadSlug,
   OhlcvCandle,
   OutcomeClass,
@@ -10,12 +11,15 @@ import type {
   ScoredTokenOutcome,
   StorageAdapter,
   SyncRunRecord,
+  TokenDirectoryEntry,
   TokenPoolRecord,
   TokenQueryFilter,
   TokenSecurityAndHolders,
   TokenSnapshotPoint,
+  TokenTopTraderEntry,
   TokenWithOutcome,
 } from "../contracts";
+import { TOKEN_SEARCH_SELECT, toTokenSearchResults } from "./token-search";
 
 type SqlRow = Record<string, unknown>;
 type NeonSqlClient = ReturnType<typeof neon>;
@@ -247,6 +251,18 @@ const SCHEMA_STATEMENTS: readonly string[] = [
     fetched_at TEXT NOT NULL,
     expires_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS token_holders_chart (
+    token_address TEXT NOT NULL,
+    days TEXT NOT NULL,
+    points_json TEXT NOT NULL,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (token_address, days)
+  )`,
+  `CREATE TABLE IF NOT EXISTS token_top_traders (
+    token_address TEXT NOT NULL PRIMARY KEY,
+    traders_json TEXT NOT NULL,
+    fetched_at TEXT NOT NULL
+  )`,
 ];
 
 function chunkArray<T>(items: readonly T[], size: number): T[][] {
@@ -292,14 +308,15 @@ export class PostgresStorageAdapter implements StorageAdapter {
     if (!this.initPromise) {
       this.initPromise = (async () => {
         const probe = await this.queryRows(
-          "SELECT to_regclass('public.scored_outcomes') AS ready",
+          "SELECT to_regclass('public.token_top_traders') AS ready",
         );
         if (probe[0]?.ready) {
           return;
         }
-        for (const stmt of SCHEMA_STATEMENTS) {
-          await this.queryRows(stmt);
-        }
+        await this.getSql().transaction((sql) => [
+          sql.query("SELECT pg_advisory_xact_lock(hashtext('longtail_schema'))"),
+          ...SCHEMA_STATEMENTS.map((stmt) => sql.query(stmt)),
+        ]);
       })().catch((err) => {
         this.initPromise = null;
         throw err;
@@ -604,6 +621,86 @@ export class PostgresStorageAdapter implements StorageAdapter {
       [key],
     );
     return rows[0] ? toNullableString(rows[0].value) : null;
+  }
+
+
+  async upsertTokenHoldersChart(
+    tokenAddress: string,
+    days: "7" | "30" | "max",
+    points: HolderChartPoint[],
+    fetchedAt: string,
+  ): Promise<void> {
+    await this.init();
+    await this.queryRows(
+      `INSERT INTO token_holders_chart (token_address, days, points_json, fetched_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (token_address, days) DO UPDATE SET
+         points_json = excluded.points_json, fetched_at = excluded.fetched_at
+       WHERE excluded.fetched_at >= token_holders_chart.fetched_at`,
+      [tokenAddress, days, JSON.stringify(points), fetchedAt],
+    );
+  }
+
+  async getTokenHoldersChart(
+    tokenAddress: string,
+    days: "7" | "30" | "max",
+  ): Promise<{ points: HolderChartPoint[]; fetchedAt: string } | null> {
+    await this.init();
+    const [row] = await this.queryRows(
+      `SELECT points_json, fetched_at FROM token_holders_chart WHERE token_address = $1 AND days = $2`,
+      [tokenAddress, days],
+    );
+    return row ? {
+      points: JSON.parse(String(row.points_json)) as HolderChartPoint[],
+      fetchedAt: String(row.fetched_at),
+    } : null;
+  }
+
+  async upsertTokenTopTraders(
+    tokenAddress: string,
+    traders: TokenTopTraderEntry[],
+    fetchedAt: string,
+  ): Promise<void> {
+    await this.init();
+    await this.queryRows(
+      `INSERT INTO token_top_traders (token_address, traders_json, fetched_at)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (token_address) DO UPDATE SET
+         traders_json = excluded.traders_json, fetched_at = excluded.fetched_at
+       WHERE excluded.fetched_at >= token_top_traders.fetched_at`,
+      [tokenAddress, JSON.stringify(traders), fetchedAt],
+    );
+  }
+
+  async getTokenTopTraders(
+    tokenAddress: string,
+  ): Promise<{ traders: TokenTopTraderEntry[]; fetchedAt: string } | null> {
+    await this.init();
+    const [row] = await this.queryRows(
+      `SELECT traders_json, fetched_at FROM token_top_traders WHERE token_address = $1`,
+      [tokenAddress],
+    );
+    return row ? {
+      traders: JSON.parse(String(row.traders_json)) as TokenTopTraderEntry[],
+      fetchedAt: String(row.fetched_at),
+    } : null;
+  }
+
+  async searchTokens(query: string, limit = 10): Promise<TokenDirectoryEntry[]> {
+    const term = query.trim().toLowerCase();
+    if (!term || !Number.isFinite(limit) || limit < 1) return [];
+    await this.init();
+    const sql = `${TOKEN_SEARCH_SELECT}
+      WHERE strpos(lower(t.symbol), $1) > 0
+         OR strpos(lower(t.name), $1) > 0
+         OR strpos(lower(t.token_address), $1) > 0
+      ORDER BY o.score DESC, t.reserve_usd DESC, t.token_address ASC
+      LIMIT $2`;
+    const rows = await this.queryRows(sql, [term, Math.trunc(limit)]);
+    return toTokenSearchResults(rows.map((row) => ({
+      ...mapRowToTokenPool(row),
+      outcome: mapRowToOutcome(row),
+    })));
   }
 
   async getTokenPool(tokenAddress: string): Promise<TokenPoolRecord | null> {

@@ -3,27 +3,36 @@ import path from "node:path";
 import {
   createCoinGeckoClient,
   detectApiTier,
+  parseOnchainCategories,
   parseOhlcvResponse,
   parsePoolListToTokenRecords,
   parseTokenInfoResponse,
+  parseSolMarketChart,
+  parseTokenHoldersChart,
+  parseTokenTopTraders,
   RawOhlcvResponseSchema,
   RawPoolListResponseSchema,
   RawSimplePriceResponseSchema,
   RawTokenInfoResponseSchema,
+  stripSolanaPrefix,
 } from "@/lib/coingecko";
 import {
   LAUNCHPAD_BY_SLUG,
   SOLANA_LAUNCHPADS,
   type ApiTier,
+  type HolderChartPoint,
   type LaunchpadSlug,
   type OhlcvCandle,
+  type OnchainCategoryEntry,
   type ScoredTokenOutcome,
+  type SolMarketChart,
   type TokenPoolRecord,
   type TokenSecurityAndHolders,
   type TokenSnapshotPoint,
+  type TokenTopTraderEntry,
 } from "@/lib/contracts";
 import { scoreTokenWithBridge } from "@/lib/scorer-bridge";
-import { createStorage } from "@/lib/storage";
+import { createStorage, resolveDefaultDbPath } from "@/lib/storage";
 
 export interface SyncCliOptions {
   limitLaunchpads?: number;
@@ -31,6 +40,7 @@ export interface SyncCliOptions {
   rescoreOnly: boolean;
   fromFixtures: boolean;
   dbPath?: string;
+  apiBudgetMs?: number;
   help?: boolean;
 }
 
@@ -142,8 +152,18 @@ export function selectEnrichmentSample(
     return [];
   }
 
+  const byVolume = [...tokens].sort((a, b) => b.volume24hUsd - a.volume24hUsd || b.reserveUsd - a.reserveUsd);
+  const byReserve = [...tokens].sort((a, b) => b.reserveUsd - a.reserveUsd || b.volume24hUsd - a.volume24hUsd);
+  const prioritized = new Map<string, TokenPoolRecord>();
+  for (let i = 0; i < Math.min(4, tokens.length); i++) {
+    for (const token of [byVolume[i], byReserve[i]]) {
+      if (prioritized.size < enrichLimit) prioritized.set(token.tokenAddress, token);
+    }
+  }
+
   const byLaunchpad = new Map<LaunchpadSlug, TokenPoolRecord[]>();
   for (const token of tokens) {
+    if (prioritized.has(token.tokenAddress)) continue;
     const bucket = byLaunchpad.get(token.launchpadSlug) ?? [];
     bucket.push(token);
     byLaunchpad.set(token.launchpadSlug, bucket);
@@ -176,7 +196,7 @@ export function selectEnrichmentSample(
   }
 
   const slugs = Array.from(queues.keys());
-  const selected: TokenPoolRecord[] = [];
+  const selected = [...prioritized.values()];
   let round = 0;
   while (selected.length < enrichLimit) {
     let addedInRound = false;
@@ -206,6 +226,10 @@ interface FixtureBundle {
   tokenInfosByAddress: Map<string, TokenSecurityAndHolders>;
   dailyOhlcvByPool: Map<string, OhlcvCandle[]>;
   hourlyOhlcvByPool: Map<string, OhlcvCandle[]>;
+  solChart: SolMarketChart | null;
+  categories: OnchainCategoryEntry[] | null;
+  holderCharts: Array<{ tokenAddress: string; days: "7" | "30"; points: HolderChartPoint[] }>;
+  topTraders: { tokenAddress: string; traders: TokenTopTraderEntry[] } | null;
 }
 
 function loadFromFixtures(
@@ -217,6 +241,26 @@ function loadFromFixtures(
     const fullPath = path.join(fixturesDir, fileName);
     return JSON.parse(fs.readFileSync(fullPath, "utf8")) as unknown;
   };
+
+  function readOptionalJson(fileName: string): unknown {
+    return fs.existsSync(path.join(fixturesDir, fileName)) ? readJson(fileName) : null;
+  }
+
+  const rawSolChart = readOptionalJson("cg-sol-market-chart.json");
+  const rawCategories = readOptionalJson("cg-onchain-categories.json");
+  const rawTopTraders = readOptionalJson("cg-token-top-traders.json") as {
+    data?: { id?: string };
+  } | null;
+  const topTraders = rawTopTraders?.data?.id ? {
+    tokenAddress: stripSolanaPrefix(rawTopTraders.data.id),
+    traders: parseTokenTopTraders(rawTopTraders),
+  } : null;
+  const holderCharts = (["30", "7"] as const).flatMap((days) => {
+    const file = days === "30" ? "cg-token-holders-chart.json" : "cg-token-holders-chart-7d.json";
+    const rawChart = readOptionalJson(file) as { meta?: { token?: { address?: string } } } | null;
+    const tokenAddress = rawChart?.meta?.token?.address;
+    return tokenAddress ? [{ tokenAddress, days, points: parseTokenHoldersChart(rawChart) }] : [];
+  });
 
   let solPriceUsd: number | null = null;
   const pricePath = path.join(fixturesDir, "cg-public-simple-price.json");
@@ -321,6 +365,10 @@ function loadFromFixtures(
     tokenInfosByAddress,
     dailyOhlcvByPool,
     hourlyOhlcvByPool,
+    solChart: rawSolChart === null ? null : parseSolMarketChart(rawSolChart, 30, snapshotAt),
+    categories: rawCategories === null ? null : parseOnchainCategories(rawCategories),
+    holderCharts,
+    topTraders,
   };
 }
 
@@ -371,7 +419,7 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
   const startMs = Date.now();
   const startedAt = new Date(startMs).toISOString();
   const { adapter: storage, label: storageLabel } = createStorage({
-    dbPath: options.dbPath,
+    dbPath: options.dbPath ?? (options.fromFixtures ? resolveDefaultDbPath() : undefined),
   });
   await storage.init();
 
@@ -432,9 +480,10 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
 
     let tier: ApiTier = detectedTier;
     let solPriceUsd: number | null = null;
+    let solChart: SolMarketChart | null = null;
+    let categories: OnchainCategoryEntry[] | null = null;
     let tokens: TokenPoolRecord[] = [];
     const dailyOhlcvByPool = new Map<string, OhlcvCandle[]>();
-    const hourlyOhlcvByPool = new Map<string, OhlcvCandle[]>();
     let tokenInfosSynced = 0;
     let ohlcvPoolsSynced = 0;
     const warnings: string[] = [];
@@ -442,7 +491,19 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
     if (options.fromFixtures) {
       const bundle = loadFromFixtures(launchpads, startedAt);
       solPriceUsd = bundle.solPriceUsd;
+      solChart = bundle.solChart;
+      categories = bundle.categories;
       tokens = bundle.pools;
+      for (const { tokenAddress, days, points } of bundle.holderCharts) {
+        await storage.upsertTokenHoldersChart(tokenAddress, days, points, startedAt);
+      }
+      if (bundle.topTraders) {
+        await storage.upsertTokenTopTraders(
+          bundle.topTraders.tokenAddress,
+          bundle.topTraders.traders,
+          startedAt,
+        );
+      }
 
       for (const token of tokens) {
         const info = bundle.tokenInfosByAddress.get(token.tokenAddress);
@@ -458,7 +519,6 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
         }
         const hourCandles = bundle.hourlyOhlcvByPool.get(token.poolAddress);
         if (hourCandles && hourCandles.length > 0) {
-          hourlyOhlcvByPool.set(token.poolAddress, hourCandles);
           await storage.upsertOhlcvCandles(
             token.poolAddress,
             "hour",
@@ -467,8 +527,12 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
         }
       }
     } else {
+      const signal = options.apiBudgetMs === undefined ? undefined : AbortSignal.timeout(options.apiBudgetMs);
       const client = createCoinGeckoClient({
         cacheStorage: storage,
+        signal,
+        requestTimeoutMs: 6_000,
+        maxRetries: signal ? 0 : undefined,
         onWarn: (msg) => {
           warnings.push(msg);
           console.warn(`[warn] ${msg}`);
@@ -476,42 +540,47 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
       });
       tier = client.tier;
 
-      try {
-        solPriceUsd = await client.getSolPriceUsd();
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "SOL price fetch failed";
-        warnings.push(`SOL price unavailable: ${msg}`);
+      async function attempt<T>(label: string, fetchData: () => Promise<T>): Promise<T | null> {
+        if (signal?.aborted) return null;
+        try {
+          return await fetchData();
+        } catch (err) {
+          const msg = redactSyncError(err);
+          warnings.push(`${label}: ${msg}`);
+          return null;
+        }
       }
+
+      [solPriceUsd, solChart] = await Promise.all([
+        attempt("SOL price unavailable", () => client.getSolPriceUsd()),
+        attempt("SOL market chart unavailable", () => client.fetchSolMarketChart(30)),
+      ]);
 
       const collectedPools: TokenPoolRecord[] = [];
       const dataSource = client.getDataSourceTag("onchain");
 
       for (const lp of launchpads) {
-        try {
-          const resp = await client.fetchDexPools(lp.dexId, 1);
+        const resp = await attempt(`DEX ${lp.dexId} fetch failed`, () =>
+          client.fetchDexPools(lp.dexId, 1),
+        );
+        if (resp) {
           collectedPools.push(
             ...parsePoolListToTokenRecords(resp, {
               dataSource,
               snapshotAt: startedAt,
             }),
           );
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : "Unknown error";
-          warnings.push(`DEX ${lp.dexId} fetch failed: ${msg}`);
         }
       }
 
-      try {
-        const newPoolsResp = await client.fetchNewSolanaPools(1);
+      const newPoolsResp = await attempt("new_pools fetch failed", () => client.fetchNewSolanaPools(1));
+      if (newPoolsResp) {
         collectedPools.push(
           ...parsePoolListToTokenRecords(newPoolsResp, {
             dataSource,
             snapshotAt: startedAt,
           }),
         );
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Unknown error";
-        warnings.push(`new_pools fetch failed: ${msg}`);
       }
 
       // On Analyst tier, run megafilter cohort sweeps across pool age windows.
@@ -528,25 +597,22 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
           { label: "30d-90d", minHours: 720, maxHours: 2160 },
         ];
         for (const win of cohortWindows) {
-          try {
-            const megaResp = await client.fetchMegafilterPools({
+          const megaResp = await attempt(`megafilter ${win.label} failed`, () =>
+            client.fetchMegafilterPools({
               dexes: dexIds,
               page: 1,
               sort: "pool_created_at_desc",
               poolCreatedHourMin: win.minHours,
               poolCreatedHourMax: win.maxHours,
-            });
-            if (megaResp) {
-              collectedPools.push(
-                ...parsePoolListToTokenRecords(megaResp, {
-                  dataSource: client.getDataSourceTag("onchain"),
-                  snapshotAt: startedAt,
-                }),
-              );
-            }
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : "Unknown error";
-            warnings.push(`megafilter ${win.label} failed: ${msg}`);
+            }),
+          );
+          if (megaResp) {
+            collectedPools.push(
+              ...parsePoolListToTokenRecords(megaResp, {
+                dataSource: client.getDataSourceTag("onchain"),
+                snapshotAt: startedAt,
+              }),
+            );
           }
         }
         tier = client.tier;
@@ -554,21 +620,30 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
 
       tokens = dedupePoolsByToken(collectedPools);
 
+      if (client.tier === "analyst") {
+        categories = await attempt("Onchain categories unavailable", () => client.fetchOnchainCategories());
+      }
       const defaultEnrich = client.tier === "analyst" ? 80 : 26;
-      const enrichLimit = options.enrichLimit ?? defaultEnrich;
+      const requestedLimit = options.enrichLimit ?? defaultEnrich;
+      const enrichLimit = signal && client.tier !== "analyst"
+        ? Math.min(requestedLimit, client.tier === "public" ? 12 : 26)
+        : requestedLimit;
       const enrichTargets = selectEnrichmentSample(tokens, enrichLimit);
 
-      for (let i = 0; i < enrichTargets.length; i++) {
-        const target = enrichTargets[i];
-        if (!target) continue;
-
-        try {
-          const info = await client.fetchTokenInfo(target.tokenAddress);
+      for (let i = 0; i < enrichTargets.length && !signal?.aborted; i += 6) {
+        const batch = enrichTargets.slice(i, i + 6);
+        await Promise.all(batch.map(async (target, index) => {
+          const candles = attempt(`daily OHLCV ${target.symbol} failed`, () =>
+            client.fetchPoolOhlcv(target.poolAddress, "day", 90),
+          );
+          const info = await attempt(`tokenInfo ${target.symbol} failed`, () =>
+            client.fetchTokenInfo(target.tokenAddress),
+          );
           if (info) {
             if (client.tier === "analyst") {
-              const topHolders = await client
-                .fetchTopHolders(target.tokenAddress, 40)
-                .catch(() => null);
+              const topHolders = await attempt(`top holders ${target.symbol} failed`, () =>
+                client.fetchTopHolders(target.tokenAddress, 40),
+              );
               if (topHolders) {
                 info.topHoldersDetailed = topHolders;
               }
@@ -576,18 +651,8 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
             target.securityAndHolders = info;
             tokenInfosSynced += 1;
           }
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : "Unknown error";
-          warnings.push(`tokenInfo ${target.symbol} failed: ${msg}`);
-        }
-
-        try {
-          const dayCandles = await client.fetchPoolOhlcv(
-            target.poolAddress,
-            "day",
-            90,
-          );
-          if (dayCandles.length > 0) {
+          const dayCandles = await candles;
+          if (dayCandles?.length) {
             dailyOhlcvByPool.set(target.poolAddress, dayCandles);
             await storage.upsertOhlcvCandles(
               target.poolAddress,
@@ -596,33 +661,45 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
             );
             ohlcvPoolsSynced += 1;
           }
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : "Unknown error";
-          warnings.push(`daily OHLCV ${target.symbol} failed: ${msg}`);
-        }
-
-        // Fetch hourly candles for the top 10 enriched pools for intraday resolution.
-        if (i < 10) {
-          try {
-            const hourCandles = await client.fetchPoolOhlcv(
-              target.poolAddress,
-              "hour",
-              168,
+          if (i + index < 10) {
+            const hourCandles = await attempt(`hourly OHLCV ${target.symbol} failed`, () =>
+              client.fetchPoolOhlcv(target.poolAddress, "hour", 168),
             );
-            if (hourCandles.length > 0) {
-              hourlyOhlcvByPool.set(target.poolAddress, hourCandles);
+            if (hourCandles?.length) {
               await storage.upsertOhlcvCandles(
                 target.poolAddress,
                 "hour",
                 hourCandles,
               );
             }
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : "Unknown error";
-            warnings.push(`hourly OHLCV ${target.symbol} failed: ${msg}`);
           }
+        }));
+      }
+
+      if (client.tier === "analyst") {
+        const activeTargets = [...tokens]
+          .filter((token) => token.volume24hUsd > 0)
+          .sort((a, b) => b.volume24hUsd - a.volume24hUsd || b.reserveUsd - a.reserveUsd)
+          .slice(0, Math.min(enrichLimit, 16));
+        for (let i = 0; i < activeTargets.length && !signal?.aborted; i += 6) {
+          await Promise.all(activeTargets.slice(i, i + 6).map(async (target) => {
+            const [points, traders] = await Promise.all([
+              attempt(`holders chart ${target.symbol} failed`, () =>
+                client.fetchTokenHoldersChart(target.tokenAddress, "30")),
+              attempt(`top traders ${target.symbol} failed`, () =>
+                client.fetchTokenTopTraders(target.tokenAddress, 20)),
+            ]);
+            if (points?.length) {
+              await storage.upsertTokenHoldersChart(target.tokenAddress, "30", points, startedAt);
+            }
+            if (traders?.length) {
+              await storage.upsertTokenTopTraders(target.tokenAddress, traders, startedAt);
+            }
+          }));
         }
       }
+      if (signal?.aborted) warnings.push("CoinGecko sync reached its time budget");
+      tier = client.tier;
     }
 
     await storage.upsertTokenPools(tokens);
@@ -676,6 +753,12 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
     if (solPriceUsd !== null) {
       await storage.setMetadata("sol_price_usd", String(solPriceUsd));
     }
+    if (solChart) {
+      await storage.setMetadata("sol_market_chart_30d", JSON.stringify(solChart));
+    }
+    if (categories !== null) {
+      await storage.setMetadata("onchain_categories", JSON.stringify(categories));
+    }
 
     await storage.recordSyncRun({
       startedAt,
@@ -713,6 +796,15 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
   }
 }
 
+function redactSyncError(error: unknown): string {
+  let message = error instanceof Error ? error.message : "Unknown error";
+  for (const name of ["COINGECKO_API_KEY", "X4O2_API_KEY", "DATABASE_URL", "POSTGRES_URL", "POSTGRES_URL_NON_POOLING"]) {
+    const secret = process.env[name]?.trim();
+    if (secret) message = message.split(secret).join("[REDACTED]");
+  }
+  return message;
+}
+
 if (import.meta.main) {
   const cliOptions = parseSyncArgs(process.argv.slice(2));
   if (cliOptions.help) {
@@ -727,7 +819,7 @@ if (import.meta.main) {
     })
     .catch((err) => {
       console.error(
-        `Sync failed: ${err instanceof Error ? err.message : String(err)}`,
+        `Sync failed: ${redactSyncError(err)}`,
       );
       process.exit(1);
     });

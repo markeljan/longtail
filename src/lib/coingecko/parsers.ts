@@ -1,11 +1,19 @@
 import { z } from "zod";
 import {
   getLaunchpadByDexId,
+  type BatchTokenPriceEntry,
   type DataSourceTag,
+  type HolderChartPoint,
   type OhlcvCandle,
+  type OnchainCategoryEntry,
+  type SolMarketChart,
   type TokenPoolRecord,
   type TokenSecurityAndHolders,
+  type TokenTopTraderEntry,
   type TopHolderEntry,
+  type WalletBalancesRecord,
+  type WalletPnlRecord,
+  type WalletTradesPage,
 } from "../contracts";
 
 /**
@@ -234,6 +242,11 @@ const RawTopHolderAttrsSchema = z
       ])
       .optional(),
     value_usd: NumericInputSchema,
+    realized_pnl_usd: NumericInputSchema,
+    unrealized_pnl_usd: NumericInputSchema,
+    average_buy_price_usd: NumericInputSchema,
+    total_buy_count: NumericInputSchema,
+    total_sell_count: NumericInputSchema,
     explorer_url: z.string().nullable().optional(),
   })
   .passthrough();
@@ -575,6 +588,12 @@ export function parseTopHoldersResponse(
         valueUsd = parseNullableNumber(item.value);
       }
     }
+    const hasPnlDetails =
+      item.realized_pnl_usd !== undefined ||
+      item.unrealized_pnl_usd !== undefined ||
+      item.average_buy_price_usd !== undefined ||
+      item.total_buy_count !== undefined ||
+      item.total_sell_count !== undefined;
     parsed.push({
       rank: item.rank ?? index + 1,
       address,
@@ -582,6 +601,13 @@ export function parseTopHoldersResponse(
       percentage: parseNullableNumber(item.percentage),
       valueUsd,
       explorerUrl: item.explorer_url ?? null,
+      ...(hasPnlDetails ? {
+        realizedPnlUsd: parseNullableNumber(item.realized_pnl_usd),
+        unrealizedPnlUsd: parseNullableNumber(item.unrealized_pnl_usd),
+        averageBuyPriceUsd: parseNullableNumber(item.average_buy_price_usd),
+        totalBuyCount: parseNullableNumber(item.total_buy_count),
+        totalSellCount: parseNullableNumber(item.total_sell_count),
+      } : {}),
     });
   });
 
@@ -595,4 +621,308 @@ export function parseDexesResponse(
     id: item.id,
     name: item.attributes.name,
   }));
+}
+
+const countSchema = z.number().int().nonnegative();
+const decimalsSchema = countSchema.max(255).nullish();
+const isoTimestampSchema = z.iso.datetime({ offset: true });
+
+function attributesResponse<T extends z.ZodType>(attributes: T) {
+  return z.object({ data: z.object({ attributes }) });
+}
+
+const pnlStatsSchema = z.object({
+  realized_pnl_usd: NumericInputSchema,
+  unrealized_pnl_usd: NumericInputSchema,
+  average_buy_price_usd: NumericInputSchema,
+  average_sell_price_usd: NumericInputSchema,
+  total_buy_count: countSchema,
+  total_sell_count: countSchema,
+  total_buy_token_amount: NumericInputSchema,
+  total_sell_token_amount: NumericInputSchema,
+  total_buy_usd: NumericInputSchema,
+  total_sell_usd: NumericInputSchema,
+});
+
+function parsePnlStats(stats: z.infer<typeof pnlStatsSchema>) {
+  return {
+    realizedPnlUsd: parseNullableNumber(stats.realized_pnl_usd),
+    unrealizedPnlUsd: parseNullableNumber(stats.unrealized_pnl_usd),
+    averageBuyPriceUsd: parseNullableNumber(stats.average_buy_price_usd),
+    averageSellPriceUsd: parseNullableNumber(stats.average_sell_price_usd),
+    totalBuyCount: stats.total_buy_count,
+    totalSellCount: stats.total_sell_count,
+    totalBuyTokenAmount: parseNullableNumber(stats.total_buy_token_amount),
+    totalSellTokenAmount: parseNullableNumber(stats.total_sell_token_amount),
+    totalBuyUsd: parseNullableNumber(stats.total_buy_usd),
+    totalSellUsd: parseNullableNumber(stats.total_sell_usd),
+  };
+}
+
+export const RawWalletPnlResponseSchema = attributesResponse(z.object({
+  wallet_address: z.string(),
+  total_realized_pnl_usd: NumericInputSchema,
+  total_unrealized_pnl_usd: NumericInputSchema,
+  total_tokens: countSchema,
+  token_stats: z.array(pnlStatsSchema.extend({
+    network: z.string(),
+    address: z.string(),
+    name: z.string(),
+    symbol: z.string(),
+    decimals: decimalsSchema,
+  })),
+}));
+
+export function parseWalletPnl(
+  response: unknown,
+  fetchedAt = new Date().toISOString(),
+): WalletPnlRecord {
+  const { data: { attributes: wallet } } = RawWalletPnlResponseSchema.parse(response);
+  return {
+    walletAddress: wallet.wallet_address,
+    totalRealizedPnlUsd: parseNullableNumber(wallet.total_realized_pnl_usd),
+    totalUnrealizedPnlUsd: parseNullableNumber(wallet.total_unrealized_pnl_usd),
+    totalTokens: wallet.total_tokens,
+    tokenStats: wallet.token_stats.map((token) => ({
+      network: token.network,
+      tokenAddress: token.address,
+      name: token.name,
+      symbol: token.symbol,
+      decimals: token.decimals ?? null,
+      ...parsePnlStats(token),
+    })),
+    fetchedAt,
+  };
+}
+
+export const RawWalletBalancesResponseSchema = attributesResponse(z.object({
+  wallet_address: z.string(),
+  total_value_usd: NumericInputSchema,
+  total_holdings: countSchema,
+  balances: z.array(z.object({
+    network: z.string(),
+    address: z.string(),
+    token_type: z.string(),
+    name: z.string(),
+    symbol: z.string(),
+    decimals: decimalsSchema,
+    balance: NumericInputSchema,
+    balance_raw: NumericInputSchema,
+    price_usd: NumericInputSchema,
+    value_usd: NumericInputSchema,
+    h24_price_change_percentage: NumericInputSchema,
+    total_reserve_in_usd: NumericInputSchema,
+  })),
+}));
+
+export function parseWalletBalances(
+  response: unknown,
+  fetchedAt = new Date().toISOString(),
+): WalletBalancesRecord {
+  const { data: { attributes: wallet } } = RawWalletBalancesResponseSchema.parse(response);
+  return {
+    walletAddress: wallet.wallet_address,
+    totalValueUsd: parseNullableNumber(wallet.total_value_usd),
+    totalHoldings: wallet.total_holdings,
+    balances: wallet.balances.flatMap((token) => {
+      const raw = parseNullableNumber(token.balance_raw);
+      const balance = parseNullableNumber(token.balance) ??
+        (raw !== null && token.decimals != null ? raw / 10 ** token.decimals : null);
+      if (balance === null) return [];
+      return [{
+        network: token.network,
+        tokenAddress: token.address,
+        tokenType: token.token_type,
+        name: token.name,
+        symbol: token.symbol,
+        decimals: token.decimals ?? null,
+        balance,
+        priceUsd: parseNullableNumber(token.price_usd),
+        valueUsd: parseNullableNumber(token.value_usd),
+        priceChange24hPct: parseNullableNumber(token.h24_price_change_percentage),
+        totalReserveUsd: parseNullableNumber(token.total_reserve_in_usd),
+      }];
+    }),
+    fetchedAt,
+  };
+}
+
+const requiredNumberSchema = NumericInputSchema
+  .transform(parseNullableNumber)
+  .pipe(z.number());
+
+export const RawWalletTradesResponseSchema = z.object({
+  data: z.array(z.object({
+    id: z.string(),
+    attributes: z.object({
+      pool_address: z.string(),
+      pool_dex: z.string(),
+      block_number: countSchema.nullish(),
+      block_timestamp: isoTimestampSchema,
+      tx_hash: z.string(),
+      tx_from_address: z.string(),
+      kind: z.enum(["buy", "sell"]),
+      from_token_address: z.string(),
+      to_token_address: z.string(),
+      from_token_amount: requiredNumberSchema,
+      to_token_amount: requiredNumberSchema,
+      price_from_in_usd: NumericInputSchema,
+      price_to_in_usd: NumericInputSchema,
+      volume_in_usd: requiredNumberSchema,
+      is_anomalous: z.boolean(),
+    }),
+  })),
+  meta: z.object({ next_cursor: z.string().nullable() }),
+});
+
+export function parseWalletTradesPage(response: unknown): WalletTradesPage {
+  const { data, meta } = RawWalletTradesResponseSchema.parse(response);
+  return {
+    trades: data.map(({ id, attributes: trade }) => ({
+      id,
+      poolAddress: trade.pool_address,
+      poolDex: trade.pool_dex,
+      blockNumber: trade.block_number ?? null,
+      blockTimestamp: trade.block_timestamp,
+      txHash: trade.tx_hash,
+      txFromAddress: trade.tx_from_address,
+      kind: trade.kind,
+      fromTokenAddress: trade.from_token_address,
+      toTokenAddress: trade.to_token_address,
+      fromTokenAmount: trade.from_token_amount,
+      toTokenAmount: trade.to_token_amount,
+      priceFromUsd: parseNullableNumber(trade.price_from_in_usd),
+      priceToUsd: parseNullableNumber(trade.price_to_in_usd),
+      volumeUsd: trade.volume_in_usd,
+      isAnomalous: trade.is_anomalous,
+    })),
+    nextCursor: meta.next_cursor,
+  };
+}
+
+export const RawTokenTopTradersResponseSchema = attributesResponse(z.object({
+  traders: z.array(pnlStatsSchema.extend({
+    address: z.string(),
+    token_balance: NumericInputSchema,
+    explorer_url: z.string().nullish(),
+  })),
+}));
+
+export function parseTokenTopTraders(response: unknown): TokenTopTraderEntry[] {
+  const { data: { attributes: { traders } } } = RawTokenTopTradersResponseSchema.parse(response);
+  return traders.map((trader) => ({
+    address: trader.address,
+    tokenBalance: parseNullableNumber(trader.token_balance),
+    explorerUrl: trader.explorer_url ?? null,
+    ...parsePnlStats(trader),
+  }));
+}
+
+export const RawTokenHoldersChartResponseSchema = attributesResponse(z.object({
+  token_holders_list: z.array(z.tuple([isoTimestampSchema, countSchema])),
+}));
+
+export function parseTokenHoldersChart(response: unknown): HolderChartPoint[] {
+  const { data: { attributes } } = RawTokenHoldersChartResponseSchema.parse(response);
+  return attributes.token_holders_list
+    .map(([timestampIso, holdersCount]) => ({
+      timestampIso,
+      timestampSec: Math.floor(Date.parse(timestampIso) / 1_000),
+      holdersCount,
+    }))
+    .sort((a, b) => a.timestampSec - b.timestampSec);
+}
+
+export const RawSolMarketChartResponseSchema = z.object({
+  prices: z.array(z.tuple([countSchema, z.number().positive()])),
+});
+
+export function parseSolMarketChart(
+  response: unknown,
+  days = 30,
+  fetchedAt = new Date().toISOString(),
+): SolMarketChart | null {
+  const { prices } = RawSolMarketChartResponseSchema.parse(response);
+  const points = prices
+    .map(([timestampMs, priceUsd]) => ({ timestampMs, priceUsd }))
+    .sort((a, b) => a.timestampMs - b.timestampMs);
+  const latest = points.at(-1);
+  if (!latest) return null;
+
+  // The latest quote may be intraday while historic candles are sampled daily.
+  const dayMs = 86_400_000;
+  function returnFor(horizon: number): number | null {
+    if (!latest || days < horizon) return null;
+    const targetMs = latest.timestampMs - horizon * dayMs;
+    let closest = null;
+    let distance = horizon === 1 ? dayMs / 2 + 1 : dayMs;
+    for (const point of points) {
+      if (point.timestampMs >= latest.timestampMs) break;
+      const deltaMs = Math.abs(point.timestampMs - targetMs);
+      if (deltaMs < distance) {
+        closest = point;
+        distance = deltaMs;
+      }
+    }
+    return closest ? (latest.priceUsd / closest.priceUsd - 1) * 100 : null;
+  }
+
+  return {
+    days,
+    points,
+    returnPct24h: returnFor(1),
+    returnPct7d: returnFor(7),
+    returnPct30d: returnFor(30),
+    fetchedAt,
+  };
+}
+
+export const RawOnchainCategoriesResponseSchema = z.object({
+  data: z.array(z.object({
+    id: z.string(),
+    attributes: z.object({
+      name: z.string(),
+      description: z.string().nullish(),
+      h24_volume_usd: NumericInputSchema,
+      volume_change_percentage: z.object({ h24: NumericInputSchema }).nullish(),
+      fdv_usd: NumericInputSchema,
+    }),
+  })),
+});
+
+export function parseOnchainCategories(response: unknown): OnchainCategoryEntry[] {
+  const { data } = RawOnchainCategoriesResponseSchema.parse(response);
+  return data.map(({ id, attributes }) => ({
+    id,
+    name: attributes.name,
+    description: attributes.description ?? null,
+    volume24hUsd: parseNullableNumber(attributes.h24_volume_usd),
+    volumeChange24hPct: parseNullableNumber(attributes.volume_change_percentage?.h24),
+    fdvUsd: parseNullableNumber(attributes.fdv_usd),
+  }));
+}
+
+const pricesByTokenSchema = z.record(z.string(), NumericInputSchema);
+
+export const RawBatchTokenPricesResponseSchema = attributesResponse(z.object({
+  token_prices: pricesByTokenSchema,
+  market_cap_usd: pricesByTokenSchema.optional(),
+  h24_volume_usd: pricesByTokenSchema.optional(),
+  h24_price_change_percentage: pricesByTokenSchema.optional(),
+  total_reserve_in_usd: pricesByTokenSchema.optional(),
+}));
+
+export function parseBatchTokenPrices(response: unknown): Map<string, BatchTokenPriceEntry> {
+  const { data: { attributes: prices } } = RawBatchTokenPricesResponseSchema.parse(response);
+  return new Map(Object.entries(prices.token_prices).map(([address, price]) => [
+    address,
+    {
+      tokenAddress: address,
+      priceUsd: parseNullableNumber(price),
+      marketCapUsd: parseNullableNumber(prices.market_cap_usd?.[address]),
+      volume24hUsd: parseNullableNumber(prices.h24_volume_usd?.[address]),
+      priceChange24hPct: parseNullableNumber(prices.h24_price_change_percentage?.[address]),
+      totalReserveUsd: parseNullableNumber(prices.total_reserve_in_usd?.[address]),
+    },
+  ]));
 }

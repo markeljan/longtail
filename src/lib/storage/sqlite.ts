@@ -5,6 +5,7 @@ import type {
   ApiTier,
   CacheEntryRecord,
   DataSourceTag,
+  HolderChartPoint,
   LaunchpadSlug,
   OhlcvCandle,
   OutcomeClass,
@@ -12,12 +13,15 @@ import type {
   ScoredTokenOutcome,
   StorageAdapter,
   SyncRunRecord,
+  TokenDirectoryEntry,
   TokenPoolRecord,
   TokenQueryFilter,
   TokenSecurityAndHolders,
   TokenSnapshotPoint,
+  TokenTopTraderEntry,
   TokenWithOutcome,
 } from "../contracts";
+import { TOKEN_SEARCH_SELECT, toTokenSearchResults } from "./token-search";
 
 export function resolveDefaultDbPath(): string {
   const configured = process.env.LAUNCHPAD_DB_PATH?.trim();
@@ -279,6 +283,20 @@ CREATE TABLE IF NOT EXISTS api_cache (
   payload_json TEXT NOT NULL,
   fetched_at TEXT NOT NULL,
   expires_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS token_holders_chart (
+  token_address TEXT NOT NULL,
+  days TEXT NOT NULL,
+  points_json TEXT NOT NULL,
+  fetched_at TEXT NOT NULL,
+  PRIMARY KEY (token_address, days)
+);
+
+CREATE TABLE IF NOT EXISTS token_top_traders (
+  token_address TEXT NOT NULL PRIMARY KEY,
+  traders_json TEXT NOT NULL,
+  fetched_at TEXT NOT NULL
 );
 `;
 
@@ -665,6 +683,82 @@ export class SqliteStorageAdapter implements StorageAdapter {
       .prepare("SELECT value FROM app_metadata WHERE key = ?")
       .get(key) as SqlRow | undefined;
     return row ? String(row.value) : null;
+  }
+
+
+  async upsertTokenHoldersChart(
+    tokenAddress: string,
+    days: "7" | "30" | "max",
+    points: HolderChartPoint[],
+    fetchedAt: string,
+  ): Promise<void> {
+    const db = this.ensureDb();
+    db.prepare(
+      `INSERT INTO token_holders_chart (token_address, days, points_json, fetched_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (token_address, days) DO UPDATE SET
+         points_json = excluded.points_json, fetched_at = excluded.fetched_at
+       WHERE excluded.fetched_at >= token_holders_chart.fetched_at`,
+    ).run(tokenAddress, days, JSON.stringify(points), fetchedAt);
+  }
+
+  async getTokenHoldersChart(
+    tokenAddress: string,
+    days: "7" | "30" | "max",
+  ): Promise<{ points: HolderChartPoint[]; fetchedAt: string } | null> {
+    const db = this.ensureDb();
+    const row = db.prepare(
+      `SELECT points_json, fetched_at FROM token_holders_chart WHERE token_address = ? AND days = ?`,
+    ).get(tokenAddress, days) as SqlRow | undefined;
+    return row ? {
+      points: JSON.parse(String(row.points_json)) as HolderChartPoint[],
+      fetchedAt: String(row.fetched_at),
+    } : null;
+  }
+
+  async upsertTokenTopTraders(
+    tokenAddress: string,
+    traders: TokenTopTraderEntry[],
+    fetchedAt: string,
+  ): Promise<void> {
+    const db = this.ensureDb();
+    db.prepare(
+      `INSERT INTO token_top_traders (token_address, traders_json, fetched_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT (token_address) DO UPDATE SET
+         traders_json = excluded.traders_json, fetched_at = excluded.fetched_at
+       WHERE excluded.fetched_at >= token_top_traders.fetched_at`,
+    ).run(tokenAddress, JSON.stringify(traders), fetchedAt);
+  }
+
+  async getTokenTopTraders(
+    tokenAddress: string,
+  ): Promise<{ traders: TokenTopTraderEntry[]; fetchedAt: string } | null> {
+    const db = this.ensureDb();
+    const row = db.prepare(
+      `SELECT traders_json, fetched_at FROM token_top_traders WHERE token_address = ?`,
+    ).get(tokenAddress) as SqlRow | undefined;
+    return row ? {
+      traders: JSON.parse(String(row.traders_json)) as TokenTopTraderEntry[],
+      fetchedAt: String(row.fetched_at),
+    } : null;
+  }
+
+  async searchTokens(query: string, limit = 10): Promise<TokenDirectoryEntry[]> {
+    const term = query.trim().toLowerCase();
+    if (!term || !Number.isFinite(limit) || limit < 1) return [];
+    const db = this.ensureDb();
+    const sql = `${TOKEN_SEARCH_SELECT}
+      WHERE instr(lower(t.symbol), ?) > 0
+         OR instr(lower(t.name), ?) > 0
+         OR instr(lower(t.token_address), ?) > 0
+      ORDER BY o.score DESC, t.reserve_usd DESC, t.token_address ASC
+      LIMIT ?`;
+    const rows = db.prepare(sql).all(term, term, term, Math.trunc(limit)) as SqlRow[];
+    return toTokenSearchResults(rows.map((row) => ({
+      ...mapRowToTokenPool(row),
+      outcome: mapRowToOutcome(row),
+    })));
   }
 
   async getTokenPool(tokenAddress: string): Promise<TokenPoolRecord | null> {
