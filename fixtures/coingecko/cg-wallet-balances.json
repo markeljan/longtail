@@ -1,0 +1,81 @@
+{
+  "data": {
+    "id": "96dxpV4bZe7NsyJZ2PDEpr3vEap44TTXF4jqH7F4Pawe",
+    "type": "wallet_balance",
+    "attributes": {
+      "wallet_address": "96dxpV4bZe7NsyJZ2PDEpr3vEap44TTXF4jqH7F4Pawe",
+      "total_value_usd": "543565.801433278",
+      "total_holdings": 4,
+      "networks": [
+        {
+          "network": "solana",
+          "value_usd": "543565.801433278",
+          "holdings": 4,
+          "last_updated_at": "2026-12-09T17:38:56Z"
+        }
+      ],
+      "balances": [
+        {
+          "network": "solana",
+          "address": "GqnGXHfVyQWvCSEmqzAEMyHe8XdPmYJzNMxCYcqFpump",
+          "token_type": "spl",
+          "name": "UBF",
+          "symbol": "UBF",
+          "decimals": 6,
+          "coingecko_coin_id": null,
+          "balance_raw": "427794263259",
+          "balance": "427794.263259",
+          "price_usd": "0.5974220344",
+          "value_usd": "255573.719060841",
+          "h24_price_change_percentage": "92.9230580743",
+          "total_reserve_in_usd": "808869.4"
+        },
+        {
+          "network": "solana",
+          "address": "CQAQvPVQVYJ5sP2bQSCRemkMMi9JzFvuw19MiexEpump",
+          "token_type": "spl",
+          "name": "UNITED GOLD RESERVE",
+          "symbol": "AU79",
+          "decimals": 6,
+          "coingecko_coin_id": null,
+          "balance_raw": "427877064897",
+          "balance": "427877.064897",
+          "price_usd": "0.3901161172",
+          "value_usd": "166921.73919655",
+          "h24_price_change_percentage": "15.0376185171",
+          "total_reserve_in_usd": "653638.6"
+        },
+        {
+          "network": "solana",
+          "address": "7ydEGFVw6HPRU6MteaHAroexy88dX3AUWDwdue8spump",
+          "token_type": "spl",
+          "name": "United Bitcoin Fund",
+          "symbol": "UBF",
+          "decimals": 6,
+          "coingecko_coin_id": null,
+          "balance_raw": "498422941435",
+          "balance": "498422.941435",
+          "price_usd": "0.2429048579",
+          "value_usd": "121069.353763369",
+          "h24_price_change_percentage": "54.0338301824",
+          "total_reserve_in_usd": "514196.78"
+        },
+        {
+          "network": "solana",
+          "address": "11111111111111111111111111111111",
+          "token_type": "native",
+          "name": "Solana",
+          "symbol": "SOL",
+          "decimals": 9,
+          "coingecko_coin_id": "solana",
+          "balance_raw": "16000001",
+          "balance": "0.016000001",
+          "price_usd": "61.8382785293",
+          "value_usd": "0.989412518307079",
+          "h24_price_change_percentage": "2.7011440039",
+          "total_reserve_in_usd": "16058981000.0"
+        }
+      ]
+    }
+  }
+}

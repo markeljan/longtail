@@ -322,6 +322,11 @@ export interface TopHolderEntry {
   percentage: number | null;
   valueUsd: number | null;
   explorerUrl: string | null;
+  realizedPnlUsd?: number | null;
+  unrealizedPnlUsd?: number | null;
+  averageBuyPriceUsd?: number | null;
+  totalBuyCount?: number | null;
+  totalSellCount?: number | null;
 }
 
 export interface TokenSecurityAndHolders {
@@ -693,6 +698,25 @@ export interface StorageAdapter {
     fetchedAt: string,
     expiresAt: string,
   ): Promise<void>;
+  upsertTokenHoldersChart?(
+    tokenAddress: string,
+    days: "7" | "30" | "max",
+    points: HolderChartPoint[],
+    fetchedAt: string,
+  ): Promise<void>;
+  getTokenHoldersChart?(
+    tokenAddress: string,
+    days: "7" | "30" | "max",
+  ): Promise<{ points: HolderChartPoint[]; fetchedAt: string } | null>;
+  upsertTokenTopTraders?(
+    tokenAddress: string,
+    traders: TokenTopTraderEntry[],
+    fetchedAt: string,
+  ): Promise<void>;
+  getTokenTopTraders?(
+    tokenAddress: string,
+  ): Promise<{ traders: TokenTopTraderEntry[]; fetchedAt: string } | null>;
+  searchTokens?(query: string, limit?: number): Promise<TokenDirectoryEntry[]>;
 }
 
 /**
@@ -773,6 +797,8 @@ export interface TokenPageData {
   dailyOhlcv: OhlcvCandle[];
   hourlyOhlcv: OhlcvCandle[];
   snapshots: TokenSnapshotPoint[];
+  holdersChart?: HolderChartPoint[];
+  topTraders?: TokenTopTraderEntry[];
   formulaSpec: ScoringFormulaSpec;
   tokenDirectory: TokenDirectoryEntry[];
 }
@@ -799,5 +825,405 @@ export interface CohortOgData {
     rugsCount: number;
     survivalRatePct: number;
   }>;
+}
+
+// ============================================================================
+// Trench Wrapped, CoinGecko Analyst Wallet/Trader & Optional x4o2 Contracts
+// ============================================================================
+
+export type WrappedPeriod = "daily" | "weekly" | "monthly";
+
+export const WRAPPED_PERIOD_DAYS: Readonly<Record<WrappedPeriod, number>> = {
+  daily: 1,
+  weekly: 7,
+  monthly: 30,
+};
+
+export function isWrappedPeriod(value: string): value is WrappedPeriod {
+  return value === "daily" || value === "weekly" || value === "monthly";
+}
+
+/** Valid Solana base58 public key check (32-44 chars, base58 alphabet). */
+export function isValidSolanaAddress(value: string): boolean {
+  return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value.trim());
+}
+
+export interface WalletTokenPnlStat {
+  network: string;
+  tokenAddress: string;
+  name: string;
+  symbol: string;
+  decimals: number | null;
+  realizedPnlUsd: number | null;
+  unrealizedPnlUsd: number | null;
+  averageBuyPriceUsd: number | null;
+  averageSellPriceUsd: number | null;
+  totalBuyCount: number;
+  totalSellCount: number;
+  totalBuyTokenAmount: number | null;
+  totalSellTokenAmount: number | null;
+  totalBuyUsd: number | null;
+  totalSellUsd: number | null;
+}
+
+export interface WalletPnlRecord {
+  walletAddress: string;
+  totalRealizedPnlUsd: number | null;
+  totalUnrealizedPnlUsd: number | null;
+  totalTokens: number;
+  tokenStats: WalletTokenPnlStat[];
+  fetchedAt: string;
+}
+
+export interface WalletBalanceItem {
+  network: string;
+  tokenAddress: string;
+  tokenType: string;
+  name: string;
+  symbol: string;
+  decimals: number | null;
+  balance: number;
+  priceUsd: number | null;
+  valueUsd: number | null;
+  priceChange24hPct: number | null;
+  totalReserveUsd: number | null;
+}
+
+export interface WalletBalancesRecord {
+  walletAddress: string;
+  totalValueUsd: number | null;
+  totalHoldings: number;
+  balances: WalletBalanceItem[];
+  fetchedAt: string;
+}
+
+export interface WalletTradeRecord {
+  id: string;
+  poolAddress: string;
+  poolDex: string;
+  blockNumber: number | null;
+  blockTimestamp: string;
+  txHash: string;
+  txFromAddress: string;
+  kind: "buy" | "sell";
+  fromTokenAddress: string;
+  toTokenAddress: string;
+  fromTokenAmount: number;
+  toTokenAmount: number;
+  priceFromUsd: number | null;
+  priceToUsd: number | null;
+  volumeUsd: number;
+  isAnomalous: boolean;
+}
+
+export interface WalletTradesPage {
+  trades: WalletTradeRecord[];
+  nextCursor: string | null;
+}
+
+export interface TokenTopTraderEntry {
+  address: string;
+  realizedPnlUsd: number | null;
+  unrealizedPnlUsd: number | null;
+  tokenBalance: number | null;
+  averageBuyPriceUsd: number | null;
+  averageSellPriceUsd: number | null;
+  totalBuyCount: number;
+  totalSellCount: number;
+  totalBuyTokenAmount: number | null;
+  totalSellTokenAmount: number | null;
+  totalBuyUsd: number | null;
+  totalSellUsd: number | null;
+  explorerUrl: string | null;
+}
+
+export interface HolderChartPoint {
+  timestampIso: string;
+  timestampSec: number;
+  holdersCount: number;
+}
+
+export interface SolMarketChartPoint {
+  timestampMs: number;
+  priceUsd: number;
+}
+
+export interface SolMarketChart {
+  days: number;
+  points: SolMarketChartPoint[];
+  returnPct24h: number | null;
+  returnPct7d: number | null;
+  returnPct30d: number | null;
+  fetchedAt: string;
+}
+
+export interface OnchainCategoryEntry {
+  id: string;
+  name: string;
+  description: string | null;
+  volume24hUsd: number | null;
+  volumeChange24hPct: number | null;
+  fdvUsd: number | null;
+}
+
+export interface BatchTokenPriceEntry {
+  tokenAddress: string;
+  priceUsd: number | null;
+  marketCapUsd: number | null;
+  volume24hUsd: number | null;
+  priceChange24hPct: number | null;
+  totalReserveUsd: number | null;
+}
+
+export interface X4o2TraderIdentity {
+  walletAddress: string;
+  handle: string;
+  avatarUrl: string | null;
+  source: "fomo" | "pump";
+  rank: number | null;
+  thesis: string | null;
+  followersCount: number | null;
+  profileUrl: string | null;
+}
+
+export interface TradeChartMarker {
+  timestampSec: number;
+  priceUsd: number;
+  kind: "buy" | "sell";
+  volumeUsd: number;
+  txHash: string;
+  label?: string;
+  isRival?: boolean;
+}
+
+export type TrenchGrade = "S" | "A" | "B" | "C" | "D" | "KIA";
+
+export type TrenchArchetypeId =
+  | "sniper"
+  | "trench_legend"
+  | "diamond_hands"
+  | "paper_hands"
+  | "exit_liquidity"
+  | "degen_scalper"
+  | "trench_tourist";
+
+export interface TrenchArchetypeInfo {
+  id: TrenchArchetypeId;
+  callsign: string;
+  grade: TrenchGrade;
+  tagline: string;
+  reason: string;
+  ruleSummary: string;
+}
+
+export interface MatchedTokenTradeSummary {
+  tokenAddress: string;
+  symbol: string;
+  name: string;
+  poolAddress: string | null;
+  poolDex: string | null;
+  buyCount: number;
+  sellCount: number;
+  buyUsd: number;
+  sellUsd: number;
+  matchedCostUsd: number;
+  matchedProceedsUsd: number;
+  matchedPnlUsd: number;
+  unmatchedSellUsd: number;
+  avgBuyPriceUsd: number | null;
+  avgSellPriceUsd: number | null;
+  firstTradeAt: string;
+  lastTradeAt: string;
+  markers: TradeChartMarker[];
+  /** Cross-referenced survival status from CoinGecko / DB */
+  currentReserveUsd: number | null;
+  currentPriceUsd: number | null;
+  priceChange24hPct: number | null;
+  verdict: TrenchVerdict | null;
+  aliveNow: boolean | null;
+}
+
+export interface WalletSurvivalExposure {
+  tokensEvaluated: number;
+  aliveCount: number;
+  deadOrDrainedCount: number;
+  ruggedOrCrashedCount: number;
+  survivalRatePct: number | null;
+}
+
+export interface WalletPeriodStats {
+  period: WrappedPeriod;
+  windowLabel: string;
+  windowStartIso: string;
+  windowEndIso: string;
+  tradeCount: number;
+  uniqueTokensTraded: number;
+  matchedCloses: number;
+  matchedCostUsd: number;
+  matchedPnlUsd: number;
+  matchedReturnPct: number | null;
+  totalVolumeUsd: number;
+  winCount: number;
+  lossCount: number;
+  winRatePct: number | null;
+  unmatchedSellUsd: number;
+  usedLifetimeCostBasisFallback: boolean;
+  truncatedTape: boolean;
+  tradesFetched: number;
+  bestTrade: MatchedTokenTradeSummary | null;
+  worstTrade: MatchedTokenTradeSummary | null;
+  tokenSummaries: MatchedTokenTradeSummary[];
+  topDexes: Array<{ dex: string; tradeCount: number; volumeUsd: number }>;
+  solBenchmarkReturnPct: number | null;
+  survivalExposure: WalletSurvivalExposure;
+}
+
+export interface WalletBagItem {
+  tokenAddress: string;
+  symbol: string;
+  name: string;
+  balance: number;
+  priceUsd: number | null;
+  valueUsd: number | null;
+  priceChange24hPct: number | null;
+  reserveUsd: number | null;
+  status: "active" | "thin" | "dead" | "major";
+  verdict: TrenchVerdict | null;
+}
+
+export interface FeaturedTradeChartReceipt {
+  tokenAddress: string;
+  symbol: string;
+  name: string;
+  poolAddress: string | null;
+  timeframe: "hour" | "day";
+  candles: OhlcvCandle[];
+  holdersChart: HolderChartPoint[];
+  walletMarkers: TradeChartMarker[];
+  avgBuyPriceUsd: number | null;
+  avgSellPriceUsd: number | null;
+  topTraderComparison: {
+    address: string;
+    realizedPnlUsd: number | null;
+    avgBuyPriceUsd: number | null;
+    avgSellPriceUsd: number | null;
+    totalBuyCount: number;
+    totalSellCount: number;
+    isZeroBuyInsider: boolean;
+  } | null;
+}
+
+export interface WalletWrappedData {
+  walletAddress: string;
+  period: WrappedPeriod;
+  asOfIso: string;
+  analystKeyAvailable: boolean;
+  x4o2Identity: X4o2TraderIdentity | null;
+  allTimePnl: {
+    totalRealizedPnlUsd: number | null;
+    totalUnrealizedPnlUsd: number | null;
+    totalTokens: number;
+    topTokens: WalletTokenPnlStat[];
+  };
+  portfolio: {
+    totalValueUsd: number | null;
+    totalHoldings: number;
+    activeValueUsd: number;
+    deadOrThinValueUsd: number;
+    deadOrThinCount: number;
+    bags: WalletBagItem[];
+  };
+  periodStats: WalletPeriodStats;
+  archetype: TrenchArchetypeInfo;
+  bestTradeChart: FeaturedTradeChartReceipt | null;
+  worstTradeChart: FeaturedTradeChartReceipt | null;
+  solChart: SolMarketChart | null;
+  xShareText: string;
+  caveats: string[];
+}
+
+export interface TraderBoardRow {
+  rank: number;
+  walletAddress: string;
+  x4o2Identity: X4o2TraderIdentity | null;
+  realizedPnlUsd: number;
+  unrealizedPnlUsd: number | null;
+  totalVolumeUsd: number;
+  buyCount: number;
+  sellCount: number;
+  tokensTraded: number;
+  bestTokenSymbol: string;
+  bestTokenAddress: string;
+  worstTokenSymbol: string | null;
+  worstTokenAddress: string | null;
+  isZeroBuyInsider: boolean;
+  isSuspectedBot: boolean;
+  botReason: string | null;
+  source: "coingecko" | "coingecko+x4o2";
+}
+
+export interface TraderBoardSnapshot {
+  period: WrappedPeriod;
+  asOfIso: string;
+  windowLabel: string;
+  scopeDescription: string;
+  seedTokenCount: number;
+  candidateWalletCount: number;
+  filteredBotCount: number;
+  insiderCount: number;
+  winners: TraderBoardRow[];
+  losers: TraderBoardRow[];
+}
+
+export interface FeaturedTokenSpotlight {
+  tokenAddress: string;
+  poolAddress: string;
+  symbol: string;
+  name: string;
+  launchpadSlug: LaunchpadSlug;
+  launchpadName: string;
+  verdict: TrenchVerdict;
+  verdictReason: string;
+  score: number;
+  reserveUsd: number;
+  volume24hUsd: number;
+  fdvUsd: number | null;
+  athDrawdownPct: number | null;
+  priceChange24hPct: number | null;
+  holdersCount: number | null;
+  ohlcv: OhlcvCandle[];
+  holdersChart: HolderChartPoint[];
+  topTrader: TokenTopTraderEntry | null;
+}
+
+export interface MarketWrappedData {
+  period: WrappedPeriod;
+  asOfIso: string | null;
+  solPriceUsd: number | null;
+  tierReport: TierCapabilityReport;
+  periodWindowLabel: string;
+  periodTokenCount: number;
+  allTrackedTokenCount: number;
+  periodSummary: TrenchDaySummary;
+  allTimeSummary: TrenchDaySummary;
+  launchpadTrenchRows: LaunchpadTrenchRow[];
+  leaderboard: LaunchpadLeaderboardRow[];
+  weeklyCohorts: CohortPoint[];
+  dailyCohorts: CohortPoint[];
+  copycatSwarms: CopycatSwarm[];
+  featuredSurvivor: FeaturedTokenSpotlight | null;
+  featuredCasualty: FeaturedTokenSpotlight | null;
+  solChart: SolMarketChart | null;
+  onchainCategories: OnchainCategoryEntry[];
+  traderBoard: TraderBoardSnapshot | null;
+  sampleWallets: Array<{
+    address: string;
+    label: string;
+    sublabel: string;
+    pnlUsd: number | null;
+    kind: "winner" | "loser" | "active";
+  }>;
+  topTokensPreview: TrenchToken[];
+  formulaSpec: ScoringFormulaSpec;
 }
 
