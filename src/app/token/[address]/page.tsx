@@ -316,6 +316,7 @@ function TokenTopTradersPanel({
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Link
                           href={`/wallet/${trader.address}`}
+                          prefetch={false}
                           className="font-numeric font-semibold text-accent-amber hover:underline"
                         >
                           {shortAddress(trader.address, 5, 4)}
@@ -409,7 +410,7 @@ function TokenSecurityPanel({ data }: { data: TokenPageData }) {
           <table className="w-full min-w-[600px] text-left text-xs sm:text-sm">
             <thead className="sticky top-0 bg-bg-elevated font-numeric text-xs text-text-secondary">
               <tr>
-                {["Rank", "Wallet", "Share", "Value", "Realized PnL"].map(
+                {["Rank", "Wallet", "Share", "Value", "Realized / Unrealized PnL"].map(
                   (h) => (
                     <th className="p-2.5" key={h}>
                       {h}
@@ -426,6 +427,7 @@ function TokenSecurityPanel({ data }: { data: TokenPageData }) {
                     <div className="flex items-center gap-2">
                       <Link
                         href={`/wallet/${w.address}`}
+                        prefetch={false}
                         className="font-numeric text-accent-amber hover:underline"
                       >
                         {w.label || shortAddress(w.address)}
@@ -447,18 +449,35 @@ function TokenSecurityPanel({ data }: { data: TokenPageData }) {
                   <td className="p-2.5 font-numeric">
                     {formatUsd(w.valueUsd)}
                   </td>
-                  <td
-                    className={`p-2.5 font-numeric ${
-                      w.realizedPnlUsd === null ||
-                      w.realizedPnlUsd === undefined
-                        ? "text-text-secondary"
-                        : w.realizedPnlUsd >= 0
-                          ? "text-status-thriving"
-                          : "text-status-dead"
-                    }`}
-                  >
-                    {formatSignedUsd(w.realizedPnlUsd)}
-                  </td>
+                  {(() => {
+                    const pnlVal =
+                      w.realizedPnlUsd !== null && w.realizedPnlUsd !== undefined
+                        ? w.realizedPnlUsd
+                        : (w.unrealizedPnlUsd ?? null);
+                    const isUnrealizedOnly =
+                      (w.realizedPnlUsd === null ||
+                        w.realizedPnlUsd === undefined) &&
+                      w.unrealizedPnlUsd !== null &&
+                      w.unrealizedPnlUsd !== undefined;
+                    return (
+                      <td
+                        className={`p-2.5 font-numeric ${
+                          pnlVal === null
+                            ? "text-text-secondary"
+                            : pnlVal >= 0
+                              ? "text-status-thriving"
+                              : "text-status-dead"
+                        }`}
+                      >
+                        {formatSignedUsd(pnlVal)}
+                        {isUnrealizedOnly ? (
+                          <span className="ml-1 text-[10px] text-text-muted">
+                            (unrl.)
+                          </span>
+                        ) : null}
+                      </td>
+                    );
+                  })()}
                 </tr>
               ))}
             </tbody>

@@ -529,6 +529,7 @@ export function MarketWrappedView({ data }: { data: MarketWrappedData }) {
                             <li key={`win-${row.walletAddress}`}>
                               <Link
                                 href={`/wallet/${row.walletAddress}`}
+                                prefetch={false}
                                 className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs hover:bg-bg-elevated"
                               >
                                 <div className="min-w-0">
@@ -572,6 +573,7 @@ export function MarketWrappedView({ data }: { data: MarketWrappedData }) {
                             <li key={`loss-${row.walletAddress}`}>
                               <Link
                                 href={`/wallet/${row.walletAddress}`}
+                                prefetch={false}
                                 className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs hover:bg-bg-elevated"
                               >
                                 <div className="min-w-0">
@@ -600,7 +602,12 @@ export function MarketWrappedView({ data }: { data: MarketWrappedData }) {
                                   </div>
                                 </div>
                                 <span className="font-numeric font-bold text-status-dead">
-                                  {formatSignedUsd(row.realizedPnlUsd)}
+                                  {formatSignedUsd(
+                                    row.realizedPnlUsd < 0
+                                      ? row.realizedPnlUsd
+                                      : (row.unrealizedPnlUsd ??
+                                          row.realizedPnlUsd),
+                                  )}
                                 </span>
                               </Link>
                             </li>
@@ -1036,6 +1043,7 @@ function SpotlightColumn({
         {spotlight.topTrader ? (
           <Link
             href={`/wallet/${spotlight.topTrader.address}`}
+            prefetch={false}
             className="font-numeric text-text-secondary hover:text-accent-amber"
           >
             Top Trader {shortAddress(spotlight.topTrader.address)} ·{" "}

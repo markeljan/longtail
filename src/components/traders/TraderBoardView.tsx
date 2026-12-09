@@ -152,7 +152,7 @@ export function TraderBoardView({
             </div>
           </section>
 
-          <div className="grid gap-6 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
             <TraderTableSection
               title="Trench Legends (Best Realized PnL)"
               kind="winners"
@@ -197,7 +197,7 @@ function TraderTableSection({
   const isWinners = kind === "winners";
 
   return (
-    <section className="border border-border-strong bg-bg-surface">
+    <section className="min-w-0 border border-border-strong bg-bg-surface">
       <div className="flex items-center justify-between gap-2 border-b border-border-hairline bg-bg-elevated px-4 py-3">
         <h2
           className={`flex items-center gap-2 font-display text-xl font-bold uppercase ${
@@ -231,7 +231,9 @@ function TraderTableSection({
             <thead className="bg-bg-recessed font-numeric text-[11px] uppercase text-text-secondary">
               <tr>
                 <th className="p-3 text-left">Rank / Wallet</th>
-                <th className="p-3">Realized PnL</th>
+                <th className="p-3">
+                  {isWinners ? "Realized PnL" : "Observed Loss"}
+                </th>
                 <th className="p-3">Volume</th>
                 <th className="p-3">B / S</th>
                 <th className="p-3 text-left">Featured Token</th>
@@ -260,6 +262,7 @@ function TraderTableSection({
                             row.walletAddress,
                             period,
                           )}
+                          prefetch={false}
                           className="font-numeric font-semibold text-accent-amber hover:underline"
                         >
                           {row.x4o2Identity
@@ -298,15 +301,32 @@ function TraderTableSection({
                         {row.tokensTraded} tokens
                       </div>
                     </td>
-                    <td
-                      className={`p-3 font-numeric font-bold ${
-                        row.realizedPnlUsd >= 0
-                          ? "text-status-thriving"
-                          : "text-status-dead"
-                      }`}
-                    >
-                      {formatSignedUsd(row.realizedPnlUsd)}
-                    </td>
+                    {(() => {
+                      const showUnrealized =
+                        !isWinners &&
+                        row.realizedPnlUsd >= 0 &&
+                        row.unrealizedPnlUsd !== null &&
+                        row.unrealizedPnlUsd < 0;
+                      const displayPnl = showUnrealized
+                        ? (row.unrealizedPnlUsd as number)
+                        : row.realizedPnlUsd;
+                      return (
+                        <td
+                          className={`p-3 font-numeric font-bold ${
+                            displayPnl >= 0
+                              ? "text-status-thriving"
+                              : "text-status-dead"
+                          }`}
+                        >
+                          <div>{formatSignedUsd(displayPnl)}</div>
+                          {showUnrealized ? (
+                            <div className="text-[10px] font-normal text-text-muted">
+                              unrealized
+                            </div>
+                          ) : null}
+                        </td>
+                      );
+                    })()}
                     <td className="p-3 font-numeric">
                       {formatUsd(row.totalVolumeUsd)}
                     </td>

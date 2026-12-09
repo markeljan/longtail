@@ -443,34 +443,55 @@ export const getTokenPageData = cache(
     const needsOhlcv = dailyOhlcv.length === 0;
     const needsHoldersChart = tier === "analyst" && !holdersRow;
     const needsTopTraders = tier === "analyst" && !tradersRow;
+    const storedHolders = token.securityAndHolders?.topHoldersDetailed ?? null;
+    const needsTopHoldersPnl =
+      tier === "analyst" &&
+      (!storedHolders ||
+        storedHolders.length === 0 ||
+        storedHolders.every(
+          (h) => h.realizedPnlUsd == null && h.unrealizedPnlUsd == null,
+        ));
 
-    if (needsOhlcv || needsHoldersChart || needsTopTraders) {
+    if (
+      needsOhlcv ||
+      needsHoldersChart ||
+      needsTopTraders ||
+      needsTopHoldersPnl
+    ) {
       try {
         const client = createCoinGeckoClient();
         const fetchedAt = new Date().toISOString();
-        const [freshDay, freshHour, freshHolders, freshTraders] =
-          await Promise.all([
-            needsOhlcv
-              ? client
-                  .fetchPoolOhlcv(token.poolAddress, "day", 90)
-                  .catch(() => [] as OhlcvCandle[])
-              : Promise.resolve(dailyOhlcv),
-            needsOhlcv
-              ? client
-                  .fetchPoolOhlcv(token.poolAddress, "hour", 168)
-                  .catch(() => [] as OhlcvCandle[])
-              : Promise.resolve(hourlyOhlcv),
-            needsHoldersChart
-              ? client
-                  .fetchTokenHoldersChart(token.tokenAddress, "30")
-                  .catch(() => [] as HolderChartPoint[])
-              : Promise.resolve(holdersRow?.points ?? []),
-            needsTopTraders
-              ? client
-                  .fetchTokenTopTraders(token.tokenAddress, 30)
-                  .catch(() => [] as TokenTopTraderEntry[])
-              : Promise.resolve(tradersRow?.traders ?? []),
-          ]);
+        const [
+          freshDay,
+          freshHour,
+          freshHolders,
+          freshTraders,
+          freshTopHolders,
+        ] = await Promise.all([
+          needsOhlcv
+            ? client
+                .fetchPoolOhlcv(token.poolAddress, "day", 90)
+                .catch(() => [] as OhlcvCandle[])
+            : Promise.resolve(dailyOhlcv),
+          needsOhlcv
+            ? client
+                .fetchPoolOhlcv(token.poolAddress, "hour", 168)
+                .catch(() => [] as OhlcvCandle[])
+            : Promise.resolve(hourlyOhlcv),
+          needsHoldersChart
+            ? client
+                .fetchTokenHoldersChart(token.tokenAddress, "30")
+                .catch(() => [] as HolderChartPoint[])
+            : Promise.resolve(holdersRow?.points ?? []),
+          needsTopTraders
+            ? client
+                .fetchTokenTopTraders(token.tokenAddress, 30)
+                .catch(() => [] as TokenTopTraderEntry[])
+            : Promise.resolve(tradersRow?.traders ?? []),
+          needsTopHoldersPnl
+            ? client.fetchTopHolders(token.tokenAddress, 40).catch(() => null)
+            : Promise.resolve(null),
+        ]);
 
         const persistOps: Promise<void>[] = [];
         if (needsOhlcv && freshDay.length > 0) {
@@ -513,6 +534,18 @@ export const getTokenPageData = cache(
               fetchedAt,
             ),
           );
+        }
+        if (
+          needsTopHoldersPnl &&
+          freshTopHolders &&
+          freshTopHolders.length > 0 &&
+          token.securityAndHolders
+        ) {
+          token.securityAndHolders = {
+            ...token.securityAndHolders,
+            topHoldersDetailed: freshTopHolders,
+          };
+          persistOps.push(storage.upsertTokenPools([token]));
         }
         if (persistOps.length > 0) {
           await Promise.allSettled(persistOps);
@@ -775,7 +808,7 @@ function selectCompactPreviewTokens(
   ) => {
     const matches = trenchTokens.filter(predicate).sort(sortFn);
     for (const t of matches) {
-      if (picked.size >= 48) break;
+      if (picked.size >= 24) break;
       if (!picked.has(t.tokenAddress)) {
         picked.set(t.tokenAddress, t);
         if (--limit <= 0) break;
@@ -785,24 +818,24 @@ function selectCompactPreviewTokens(
   take(
     (t) => t.verdict === "survivor",
     (a, b) => b.score - a.score || b.reserveUsd - a.reserveUsd,
-    12,
+    6,
   );
   take(
     (t) => t.verdict === "rug",
     (a, b) => b.volume24hUsd - a.volume24hUsd,
-    12,
+    6,
   );
   take(
     (t) => t.verdict === "copycat",
     (a, b) =>
       (b.copyCluster?.clusterSize ?? 0) - (a.copyCluster?.clusterSize ?? 0) ||
       b.volume24hUsd - a.volume24hUsd,
-    12,
+    6,
   );
   take(
     (t) => t.verdict === "dead" || t.verdict === "zombie",
     (a, b) => b.volume24hUsd - a.volume24hUsd,
-    12,
+    6,
   );
   return [...picked.values()];
 }
@@ -857,9 +890,13 @@ export const getMarketWrappedData = cache(
 
     const launchpadTrenchRows = buildLaunchpadTrenchRows(allTrenchTokens);
     const leaderboard = buildLaunchpadLeaderboard(tokens);
-    const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" });
-    const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" });
-    const copycatSwarms = buildCopycatSwarms(allTrenchTokens).slice(0, 12);
+    const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" }).slice(
+      -16,
+    );
+    const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" }).slice(
+      -30,
+    );
+    const copycatSwarms = buildCopycatSwarms(allTrenchTokens).slice(0, 8);
 
     // Prefer featured tokens that actually have stored OHLCV candles so homepage charts always render!
     const survivorCandidate =
@@ -984,8 +1021,8 @@ export const getMarketWrappedData = cache(
       periodWindowLabel,
       periodTokenCount: periodTokens.length,
       allTrackedTokenCount: allTrenchTokens.length,
-      periodSummary,
-      allTimeSummary,
+      periodSummary: { ...periodSummary, hourlyBuckets: [] },
+      allTimeSummary: { ...allTimeSummary, hourlyBuckets: [] },
       launchpadTrenchRows,
       leaderboard,
       weeklyCohorts,
@@ -994,8 +1031,14 @@ export const getMarketWrappedData = cache(
       featuredSurvivor,
       featuredCasualty,
       solChart,
-      onchainCategories: onchainCategories.slice(0, 12),
-      traderBoard,
+      onchainCategories: onchainCategories.slice(0, 10),
+      traderBoard: traderBoard
+        ? {
+            ...traderBoard,
+            winners: traderBoard.winners.slice(0, 8),
+            losers: traderBoard.losers.slice(0, 8),
+          }
+        : null,
       sampleWallets,
       topTokensPreview: selectCompactPreviewTokens(
         periodTokens.length >= 12 ? periodTokens : allTrenchTokens,

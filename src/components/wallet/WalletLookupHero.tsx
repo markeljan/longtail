@@ -365,6 +365,7 @@ export function WalletLookupHero({
               <Link
                 key={sample.address}
                 href={buildWalletWrappedPath(sample.address, selectedPeriod)}
+                prefetch={false}
                 onClick={() => saveRecentWallet(sample.address, sample.label)}
                 className="group flex min-w-0 items-center gap-2.5 border border-border-strong bg-bg-recessed px-3 py-1.5 text-xs transition-colors hover:border-accent-amber hover:bg-bg-elevated"
               >
@@ -417,6 +418,7 @@ export function WalletLookupHero({
               >
                 <Link
                   href={buildWalletWrappedPath(entry.address, selectedPeriod)}
+                  prefetch={false}
                   className="px-2.5 py-1 font-numeric text-[11px] text-text-secondary hover:text-accent-amber"
                 >
                   {entry.label ? `${entry.label} · ` : ""}

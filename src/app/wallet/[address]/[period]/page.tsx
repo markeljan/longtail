@@ -7,11 +7,7 @@ import { WalletWrappedView } from "@/components/wrapped/WalletWrappedView";
 import { getMarketWrappedData, getWalletWrappedData } from "@/lib/app-data";
 import { isValidSolanaAddress, isWrappedPeriod } from "@/lib/contracts";
 
-export const revalidate = 21600;
-
-export function generateStaticParams() {
-  return [];
-}
+export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ address: string; period: string }> };
 

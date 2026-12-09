@@ -245,9 +245,13 @@ export function buildTraderBoardSnapshot(input: BuildTraderBoardInput): TraderBo
     .slice(0, limit)
     .map((r, i) => ({ ...r, rank: i + 1 }));
 
+  const stripBidi = (s: string) =>
+    s.replace(/[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g, "");
   const insiderCount = rows.filter((r) => r.isZeroBuyInsider).length;
   const n = input.tokenEntries.length;
-  const symbols = input.tokenEntries.map((e) => `$${e.symbol}`).join(", ");
+  const symbols = input.tokenEntries
+    .map((e) => `$${stripBidi(e.symbol).replace(/^\$+/, "")}`)
+    .join(", ");
   const endpoints = usedHolders ? "/top_traders + /top_holders" : "/top_traders";
   const scopeDescription =
     n === 0

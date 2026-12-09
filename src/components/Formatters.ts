@@ -4,9 +4,16 @@
  * so missing or un-synced metrics are never misrepresented as zero.
  */
 
+const BIDI_CONTROL_RE = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
+export function sanitizeDisplayText(text: string | null | undefined): string {
+  if (!text) return "";
+  return text.replace(BIDI_CONTROL_RE, "");
+}
+
 export function formatSymbol(symbol: string | null | undefined): string {
   if (!symbol) return "—";
-  const cleaned = symbol.trim().replace(/^\$+/, "");
+  const cleaned = sanitizeDisplayText(symbol).trim().replace(/^\$+/, "");
   return cleaned ? `$${cleaned}` : "—";
 }
 

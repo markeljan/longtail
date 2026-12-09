@@ -210,15 +210,21 @@ export function HoldersChart({
             </strong>
           </span>
           <span className="font-numeric text-text-muted">
-            Start → Now{" "}
+            Peak → Latest{" "}
             <strong
               className={
-                (stats.startToNowPct ?? 0) >= 0
+                (stats.peakToNowPct ?? 0) >= 0
                   ? "text-status-thriving"
                   : "text-status-dead"
               }
             >
-              {formatPct(stats.startToNowPct, { signed: true })}
+              {formatPct(stats.peakToNowPct, { signed: true })}
+            </strong>
+          </span>
+          <span className="font-numeric text-text-muted">
+            First{" "}
+            <strong className="text-text-secondary">
+              {formatCount(stats.first.holdersCount)}
             </strong>
           </span>
         </div>
