@@ -5,6 +5,7 @@ import type {
   HolderChartPoint,
   OhlcvCandle,
   OnchainCategoryEntry,
+  PoolTradeEntry,
   SolMarketChart,
   StorageAdapter,
   TokenSecurityAndHolders,
@@ -17,6 +18,7 @@ import type {
 import {
   parseBatchTokenPrices,
   parseOnchainCategories,
+  parsePoolTrades,
   parseSolMarketChart,
   parseTokenHoldersChart,
   parseTokenTopTraders,
@@ -665,6 +667,26 @@ export class CoinGeckoClient {
     }
     const parsed = RawOhlcvResponseSchema.parse(raw);
     return parseOhlcvResponse(parsed);
+  }
+
+  async fetchPoolTrades(
+    poolAddress: string,
+    options: { minVolumeUsd?: number } = {},
+  ): Promise<PoolTradeEntry[]> {
+    const query = new URLSearchParams();
+    if (options.minVolumeUsd !== undefined && options.minVolumeUsd > 0) {
+      query.set("trade_volume_in_usd_greater_than", String(options.minVolumeUsd));
+    }
+    const raw = await this.fetchJson(
+      "onchain",
+      `/networks/solana/pools/${encodeURIComponent(poolAddress)}/trades`,
+      query.size > 0 ? query : undefined,
+      { allowNotFound: true },
+    );
+    if (!raw) {
+      return [];
+    }
+    return parsePoolTrades(raw);
   }
 
   async fetchTokenInfo(

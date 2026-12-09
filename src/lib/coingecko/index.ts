@@ -12,6 +12,7 @@ export {
 export {
   parseBatchTokenPrices,
   parseOnchainCategories,
+  parsePoolTrades,
   parseSolMarketChart,
   parseTokenHoldersChart,
   parseTokenTopTraders,
@@ -20,6 +21,7 @@ export {
   parseWalletTradesPage,
   RawBatchTokenPricesResponseSchema,
   RawOnchainCategoriesResponseSchema,
+  RawPoolTradesResponseSchema,
   RawSolMarketChartResponseSchema,
   RawTokenHoldersChartResponseSchema,
   RawTokenTopTradersResponseSchema,

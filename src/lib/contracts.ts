@@ -797,8 +797,51 @@ export interface TokenPageData {
   snapshots: TokenSnapshotPoint[];
   holdersChart?: HolderChartPoint[];
   topTraders?: TokenTopTraderEntry[];
+  liveTrades?: PoolTradeEntry[];
   formulaSpec: ScoringFormulaSpec;
   tokenDirectory: TokenDirectoryEntry[];
+}
+
+export interface PoolTradeEntry {
+  id: string;
+  blockNumber: number | null;
+  blockTimestamp: string;
+  timestampSec: number;
+  txHash: string;
+  walletAddress: string;
+  kind: "buy" | "sell";
+  volumeUsd: number;
+  priceUsd: number | null;
+  tokenAmount: number;
+  isAnomalous: boolean;
+  x4o2Identity?: X4o2TraderIdentity | null;
+}
+
+export interface TrenchMapNode {
+  tokenAddress: string;
+  poolAddress: string;
+  symbol: string;
+  name: string;
+  imageUrl: string | null;
+  launchpadSlug: LaunchpadSlug;
+  launchpadName: string;
+  verdict: TrenchVerdict;
+  verdictReason: string;
+  score: number;
+  fdvUsd: number | null;
+  marketCapUsd: number | null;
+  effectiveMcapUsd: number;
+  reserveUsd: number;
+  volume24hUsd: number;
+  priceChange24hPct: number | null;
+  tx24h: number;
+  buys24h: number;
+  sells24h: number;
+  poolCreatedAt: string | null;
+  graduationPct: number | null;
+  copyClusterSymbol: string | null;
+  copyClusterSize: number;
+  isCopycat: boolean;
 }
 
 export interface LaunchpadOgData {
@@ -933,6 +976,7 @@ export interface TokenTopTraderEntry {
   totalBuyUsd: number | null;
   totalSellUsd: number | null;
   explorerUrl: string | null;
+  x4o2Identity?: X4o2TraderIdentity | null;
 }
 
 export interface HolderChartPoint {
@@ -982,6 +1026,8 @@ export interface X4o2TraderIdentity {
   thesis: string | null;
   followersCount: number | null;
   profileUrl: string | null;
+  bannerUrl?: string | null;
+  bio?: string | null;
 }
 
 export interface TradeChartMarker {
@@ -1018,6 +1064,7 @@ export interface MatchedTokenTradeSummary {
   tokenAddress: string;
   symbol: string;
   name: string;
+  imageUrl?: string | null;
   poolAddress: string | null;
   poolDex: string | null;
   buyCount: number;
@@ -1080,6 +1127,7 @@ export interface WalletBagItem {
   tokenAddress: string;
   symbol: string;
   name: string;
+  imageUrl?: string | null;
   balance: number;
   priceUsd: number | null;
   valueUsd: number | null;
@@ -1093,6 +1141,7 @@ export interface FeaturedTradeChartReceipt {
   tokenAddress: string;
   symbol: string;
   name: string;
+  imageUrl?: string | null;
   poolAddress: string | null;
   timeframe: "hour" | "day";
   candles: OhlcvCandle[];
@@ -1178,6 +1227,7 @@ export interface FeaturedTokenSpotlight {
   poolAddress: string;
   symbol: string;
   name: string;
+  imageUrl?: string | null;
   launchpadSlug: LaunchpadSlug;
   launchpadName: string;
   verdict: TrenchVerdict;
@@ -1220,8 +1270,11 @@ export interface MarketWrappedData {
     sublabel: string;
     pnlUsd: number | null;
     kind: "winner" | "loser" | "active";
+    avatarUrl?: string | null;
+    source?: "fomo" | "pump" | null;
   }>;
   topTokensPreview: TrenchToken[];
+  trenchMapTokens?: TrenchMapNode[];
   formulaSpec: ScoringFormulaSpec;
 }
 

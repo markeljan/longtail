@@ -21,12 +21,15 @@ const pumpProfileSchema = z.object({
   x_username: z.string().trim().min(1).nullish(),
   profile_image: z.unknown(),
   followers: z.unknown(),
+  bio: z.string().nullish(),
 });
 
 const fomoTraderSchema = z.object({
   address: addressSchema,
   userHandle: handleSchema,
   profilePictureLink: z.unknown().optional(),
+  coverPhotoLink: z.unknown().optional(),
+  description: z.string().nullish(),
   rank: z.unknown().optional(),
   followers: z.unknown().optional(),
   twitter: z.unknown().optional(),
@@ -144,6 +147,8 @@ function parsePumpIdentity(rawUser: unknown): X4o2TraderIdentity | null {
     thesis: user.x_username ? `X: @${user.x_username.replace(/^@/, "")}` : null,
     followersCount: nullableCount(user.followers),
     profileUrl: `https://pump.fun/profile/${wallet}`,
+    bannerUrl: null,
+    bio: user.bio?.trim() || null,
   };
 }
 
@@ -160,6 +165,8 @@ function parseFomoIdentity(rawEntry: unknown): X4o2TraderIdentity | null {
     thesis: null,
     followersCount: nullableCount(trader.followers),
     profileUrl: httpsUrl(trader.twitter),
+    bannerUrl: httpsUrl(trader.coverPhotoLink),
+    bio: trader.description?.trim() || null,
   };
 }
 

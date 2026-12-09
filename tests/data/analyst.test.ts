@@ -3,6 +3,7 @@ import {
   CoinGeckoClient,
   parseBatchTokenPrices,
   parseOnchainCategories,
+  parsePoolTrades,
   parseSolMarketChart,
   parseTokenHoldersChart,
   parseTokenTopTraders,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/coingecko";
 import { createSqliteStorage } from "@/lib/storage";
 import categories from "../../fixtures/coingecko/cg-onchain-categories.json";
+import poolTradesFixture from "../../fixtures/coingecko/cg-pool-trades.json";
 import solChart from "../../fixtures/coingecko/cg-sol-market-chart.json";
 import holdersChart7d from "../../fixtures/coingecko/cg-token-holders-chart-7d.json";
 import holdersChart30d from "../../fixtures/coingecko/cg-token-holders-chart.json";
@@ -314,4 +316,17 @@ test("a gated Analyst endpoint falls back to empty data", async () => {
   expect(await client.fetchWalletBalances(activePnl.data.id)).toBeNull();
   expect(await client.fetchWalletTradesPage(activePnl.data.id)).toEqual({ trades: [], nextCursor: null });
   expect(await client.fetchOnchainCategories()).toEqual([]);
+});
+
+test("parsePoolTrades parses real CoinGecko pool trades fixture with wallet, side, price and volume", () => {
+  const parsed = parsePoolTrades(poolTradesFixture);
+  expect(parsed).toHaveLength(poolTradesFixture.data.length);
+  const first = parsed[0];
+  const raw = poolTradesFixture.data[0].attributes;
+  expect(first.walletAddress).toBe(raw.tx_from_address);
+  expect(first.txHash).toBe(raw.tx_hash);
+  expect(String(first.kind)).toBe(raw.kind);
+  expect(first.volumeUsd).toBeCloseTo(Number(raw.volume_in_usd), 8);
+  expect(first.timestampSec).toBe(Math.floor(Date.parse(raw.block_timestamp) / 1_000));
+  expect(first.priceUsd).toBeGreaterThan(0);
 });

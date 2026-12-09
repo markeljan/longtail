@@ -6,6 +6,7 @@ import {
   type HolderChartPoint,
   type OhlcvCandle,
   type OnchainCategoryEntry,
+  type PoolTradeEntry,
   type SolMarketChart,
   type TokenPoolRecord,
   type TokenSecurityAndHolders,
@@ -798,6 +799,52 @@ export function parseWalletTradesPage(response: unknown): WalletTradesPage {
     })),
     nextCursor: meta.next_cursor,
   };
+}
+
+export const RawPoolTradesResponseSchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      attributes: z.object({
+        block_number: countSchema.nullish(),
+        block_timestamp: isoTimestampSchema,
+        tx_hash: z.string(),
+        tx_from_address: z.string(),
+        kind: z.enum(["buy", "sell"]),
+        from_token_amount: requiredNumberSchema,
+        to_token_amount: requiredNumberSchema,
+        price_from_in_usd: NumericInputSchema,
+        price_to_in_usd: NumericInputSchema,
+        volume_in_usd: requiredNumberSchema,
+        is_anomalous: z.boolean().optional(),
+      }),
+    }),
+  ),
+});
+
+export function parsePoolTrades(response: unknown): PoolTradeEntry[] {
+  const { data } = RawPoolTradesResponseSchema.parse(response);
+  return data.map(({ id, attributes: t }) => {
+    const priceUsd =
+      t.kind === "buy"
+        ? parseNullableNumber(t.price_to_in_usd)
+        : parseNullableNumber(t.price_from_in_usd);
+    const tokenAmount =
+      t.kind === "buy" ? t.to_token_amount : t.from_token_amount;
+    return {
+      id,
+      blockNumber: t.block_number ?? null,
+      blockTimestamp: t.block_timestamp,
+      timestampSec: Math.floor(Date.parse(t.block_timestamp) / 1_000),
+      txHash: t.tx_hash,
+      walletAddress: t.tx_from_address,
+      kind: t.kind,
+      volumeUsd: t.volume_in_usd,
+      priceUsd,
+      tokenAmount,
+      isAnomalous: Boolean(t.is_anomalous),
+    };
+  });
 }
 
 export const RawTokenTopTradersResponseSchema = attributesResponse(z.object({

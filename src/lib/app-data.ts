@@ -25,6 +25,7 @@ import {
   type TokenTopTraderEntry,
   type TokenWithOutcome,
   type TraderBoardSnapshot,
+  type TrenchMapNode,
   type WalletTradeRecord,
   type WalletWrappedData,
   type WrappedPeriod,
@@ -584,6 +585,22 @@ export const getTokenPageData = cache(
         )
       : [];
 
+    const rawTopTraders = tradersRow?.traders ?? [];
+    let enrichedTopTraders: TokenTopTraderEntry[] = rawTopTraders;
+    if (rawTopTraders.length > 0) {
+      const [pumpMap, fomoWeekly] = await Promise.all([
+        fetchX4o2PumpUsersBatch(rawTopTraders.map((t) => t.address)).catch(
+          () => new Map<string, X4o2TraderIdentity>(),
+        ),
+        fetchX4o2LeaderboardWallets("weekly").catch(() => []),
+      ]);
+      const fomoByWallet = new Map(fomoWeekly.map((x) => [x.walletAddress, x]));
+      enrichedTopTraders = rawTopTraders.map((t) => ({
+        ...t,
+        x4o2Identity: pumpMap.get(t.address) ?? fomoByWallet.get(t.address) ?? null,
+      }));
+    }
+
     return {
       token,
       trenchToken,
@@ -596,7 +613,7 @@ export const getTokenPageData = cache(
       hourlyOhlcv,
       snapshots,
       holdersChart: holdersRow?.points ?? [],
-      topTraders: tradersRow?.traders ?? [],
+      topTraders: enrichedTopTraders,
       formulaSpec: SCORING_FORMULA_SPEC,
       tokenDirectory: [],
     };
@@ -797,6 +814,7 @@ async function buildFeaturedSpotlight(
     poolAddress: trenchToken.poolAddress,
     symbol: trenchToken.symbol,
     name: trenchToken.name,
+    imageUrl: rawToken?.imageUrl ?? trenchToken.imageUrl ?? null,
     launchpadSlug: trenchToken.launchpadSlug,
     launchpadName: trenchToken.launchpadName,
     verdict: trenchToken.verdict,
@@ -855,6 +873,114 @@ function selectCompactPreviewTokens(
     6,
   );
   return [...picked.values()];
+}
+
+function selectTrenchMapNodes(
+  periodTokens: readonly TrenchToken[],
+  allTokens: readonly TrenchToken[],
+  rawByAddr: ReadonlyMap<string, TokenWithOutcome>,
+  maxCount = 88,
+): TrenchMapNode[] {
+  // Prefer the selected 1D/1W/1M cohort; supplement with high-signal survivors/rugs
+  // from allTokens if a 1D cohort has fewer than 36 entries so the battlefield feels rich.
+  const source =
+    periodTokens.length >= 36
+      ? periodTokens
+      : [
+          ...periodTokens,
+          ...allTokens.filter(
+            (t) => !periodTokens.some((p) => p.tokenAddress === t.tokenAddress),
+          ),
+        ];
+
+  const picked = new Map<string, TrenchToken>();
+  const take = (
+    predicate: (t: TrenchToken) => boolean,
+    sortFn: (a: TrenchToken, b: TrenchToken) => number,
+    limit: number,
+  ) => {
+    const matches = source.filter(predicate).sort(sortFn);
+    for (const t of matches) {
+      if (picked.size >= maxCount) break;
+      if (!picked.has(t.tokenAddress)) {
+        picked.set(t.tokenAddress, t);
+        if (--limit <= 0) break;
+      }
+    }
+  };
+
+  // Balanced vertical distribution across High Ground, No Man's Land, Bonding Trench, and Mud Pit
+  take(
+    (t) => t.verdict === "survivor",
+    (a, b) => b.volume24hUsd - a.volume24hUsd || b.reserveUsd - a.reserveUsd,
+    24,
+  );
+  take(
+    (t) => t.verdict === "copycat",
+    (a, b) =>
+      (b.copyCluster?.clusterSize ?? 0) - (a.copyCluster?.clusterSize ?? 0) ||
+      b.volume24hUsd - a.volume24hUsd,
+    20,
+  );
+  take(
+    (t) => t.verdict === "rug",
+    (a, b) => {
+      const aRaw = rawByAddr.get(a.tokenAddress);
+      const bRaw = rawByAddr.get(b.tokenAddress);
+      const aTx = (aRaw?.txBuys24h ?? 0) + (aRaw?.txSells24h ?? 0);
+      const bTx = (bRaw?.txBuys24h ?? 0) + (bRaw?.txSells24h ?? 0);
+      return b.volume24hUsd - a.volume24hUsd || bTx - aTx;
+    },
+    22,
+  );
+  take(
+    (t) => t.verdict === "zombie" || t.verdict === "dead",
+    (a, b) => b.volume24hUsd - a.volume24hUsd || b.reserveUsd - a.reserveUsd,
+    22,
+  );
+  // Fill remaining slots up to maxCount by volume
+  take(
+    () => true,
+    (a, b) => b.volume24hUsd - a.volume24hUsd || b.reserveUsd - a.reserveUsd,
+    maxCount,
+  );
+
+  return [...picked.values()].map((t) => {
+    const raw = rawByAddr.get(t.tokenAddress);
+    const fdvUsd = raw?.fdvUsd ?? null;
+    const marketCapUsd = raw?.marketCapUsd ?? null;
+    const effectiveMcapUsd =
+      marketCapUsd ??
+      fdvUsd ??
+      raw?.effectiveValuationUsd ??
+      Math.max(t.reserveUsd * 2, 1_500);
+    return {
+      tokenAddress: t.tokenAddress,
+      poolAddress: t.poolAddress,
+      symbol: t.symbol,
+      name: t.name,
+      imageUrl: raw?.imageUrl ?? t.imageUrl ?? null,
+      launchpadSlug: t.launchpadSlug,
+      launchpadName: t.launchpadName,
+      verdict: t.verdict,
+      verdictReason: t.verdictReason,
+      score: t.score,
+      fdvUsd,
+      marketCapUsd,
+      effectiveMcapUsd,
+      reserveUsd: t.reserveUsd,
+      volume24hUsd: t.volume24hUsd,
+      priceChange24hPct: t.priceChange24hPct,
+      tx24h: (raw?.txBuys24h ?? 0) + (raw?.txSells24h ?? 0),
+      buys24h: raw?.txBuys24h ?? 0,
+      sells24h: raw?.txSells24h ?? 0,
+      poolCreatedAt: t.poolCreatedAt,
+      graduationPct: raw?.securityAndHolders?.graduationPct ?? null,
+      copyClusterSymbol: t.copyCluster?.normalizedSymbol ?? null,
+      copyClusterSize: t.copyCluster?.clusterSize ?? 0,
+      isCopycat: t.verdict === "copycat",
+    };
+  });
 }
 
 export const getMarketWrappedData = cache(
@@ -956,7 +1082,7 @@ export const getMarketWrappedData = cache(
       allTimeSummary.biggestRug;
 
     const rawByAddr = new Map(tokens.map((t) => [t.tokenAddress, t]));
-    const [featuredSurvivor, featuredCasualty, traderBoard, pumpLeaderboard] =
+    const [featuredSurvivor, featuredCasualty, traderBoard, pumpLeaderboard, fomoLeaderboard] =
       await Promise.all([
         buildFeaturedSpotlight(
           survivorCandidate,
@@ -973,7 +1099,8 @@ export const getMarketWrappedData = cache(
           storage,
         ),
         getTraderBoardData(period),
-        fetchX4o2PumpLeaderboard(period, 3).catch(() => []),
+        fetchX4o2PumpLeaderboard(period, 4).catch(() => []),
+        fetchX4o2LeaderboardWallets(period).catch(() => []),
       ]);
 
     const sampleWallets: MarketWrappedData["sampleWallets"] = [];
@@ -984,13 +1111,23 @@ export const getMarketWrappedData = cache(
       sublabel: string,
       pnlUsd: number | null,
       kind: "winner" | "loser" | "active",
+      avatarUrl?: string | null,
+      source?: "fomo" | "pump" | null,
     ) => {
-      if (seenSamples.has(address) || sampleWallets.length >= 3) return;
+      if (seenSamples.has(address) || sampleWallets.length >= 4) return;
       seenSamples.add(address);
-      sampleWallets.push({ address, label, sublabel, pnlUsd, kind });
+      sampleWallets.push({
+        address,
+        label,
+        sublabel,
+        pnlUsd,
+        kind,
+        avatarUrl: avatarUrl ?? null,
+        source: source ?? null,
+      });
     };
 
-    // Lead with a live verified pump.fun #1 trader (via x4o2) when configured!
+    // Lead with live verified pump.fun #1 + fomo #1 traders (via x4o2) when configured!
     const topPump = pumpLeaderboard[0];
     if (topPump) {
       addSample(
@@ -1003,6 +1140,21 @@ export const getMarketWrappedData = cache(
           : `pump.fun #${topPump.rank}`,
         topPump.pnlUsd,
         "winner",
+        topPump.identity?.avatarUrl ?? null,
+        "pump",
+      );
+    }
+
+    const topFomo = fomoLeaderboard[0];
+    if (topFomo) {
+      addSample(
+        topFomo.walletAddress,
+        `@${topFomo.handle}`,
+        topFomo.rank ? `fomo #${topFomo.rank}` : "fomo leader",
+        null,
+        "active",
+        topFomo.avatarUrl ?? null,
+        "fomo",
       );
     }
 
@@ -1016,6 +1168,8 @@ export const getMarketWrappedData = cache(
         `$${w.bestTokenSymbol.replace(/^\$+/, "")} · ${w.buyCount} buys`,
         w.realizedPnlUsd,
         "winner",
+        w.x4o2Identity?.avatarUrl ?? null,
+        w.x4o2Identity?.source ?? null,
       );
     }
     if (humanWinners[1]) {
@@ -1026,6 +1180,8 @@ export const getMarketWrappedData = cache(
         `$${w.bestTokenSymbol.replace(/^\$+/, "")} · ${w.buyCount + w.sellCount} trades`,
         w.realizedPnlUsd,
         "active",
+        w.x4o2Identity?.avatarUrl ?? null,
+        w.x4o2Identity?.source ?? null,
       );
     }
     const worstLoser = traderBoard?.losers[0];
@@ -1038,6 +1194,8 @@ export const getMarketWrappedData = cache(
         `$${(worstLoser.worstTokenSymbol ?? worstLoser.bestTokenSymbol).replace(/^\$+/, "")}`,
         worstLoser.unrealizedPnlUsd ?? worstLoser.realizedPnlUsd,
         "loser",
+        worstLoser.x4o2Identity?.avatarUrl ?? null,
+        worstLoser.x4o2Identity?.source ?? null,
       );
     }
     // Fallback to top trader from featured survivor/casualty if board has fewer than 3 entries
@@ -1084,6 +1242,12 @@ export const getMarketWrappedData = cache(
       sampleWallets,
       topTokensPreview: selectCompactPreviewTokens(
         periodTokens.length >= 12 ? periodTokens : allTrenchTokens,
+      ),
+      trenchMapTokens: selectTrenchMapNodes(
+        periodTokens,
+        allTrenchTokens,
+        rawByAddr,
+        88,
       ),
       formulaSpec: SCORING_FORMULA_SPEC,
     };
@@ -1339,8 +1503,50 @@ export async function getWalletWrappedData(
 
     const fullData: WalletWrappedData = {
       ...preliminary,
-      bestTradeChart,
-      worstTradeChart,
+      periodStats: {
+        ...preliminary.periodStats,
+        bestTrade: preliminary.periodStats.bestTrade
+          ? {
+              ...preliminary.periodStats.bestTrade,
+              imageUrl:
+                rawTokenByAddr.get(preliminary.periodStats.bestTrade.tokenAddress)
+                  ?.imageUrl ?? null,
+            }
+          : null,
+        worstTrade: preliminary.periodStats.worstTrade
+          ? {
+              ...preliminary.periodStats.worstTrade,
+              imageUrl:
+                rawTokenByAddr.get(preliminary.periodStats.worstTrade.tokenAddress)
+                  ?.imageUrl ?? null,
+            }
+          : null,
+        tokenSummaries: preliminary.periodStats.tokenSummaries.map((ts) => ({
+          ...ts,
+          imageUrl: rawTokenByAddr.get(ts.tokenAddress)?.imageUrl ?? null,
+        })),
+      },
+      portfolio: {
+        ...preliminary.portfolio,
+        bags: preliminary.portfolio.bags.map((b) => ({
+          ...b,
+          imageUrl: rawTokenByAddr.get(b.tokenAddress)?.imageUrl ?? null,
+        })),
+      },
+      bestTradeChart: bestTradeChart
+        ? {
+            ...bestTradeChart,
+            imageUrl:
+              rawTokenByAddr.get(bestTradeChart.tokenAddress)?.imageUrl ?? null,
+          }
+        : null,
+      worstTradeChart: worstTradeChart
+        ? {
+            ...worstTradeChart,
+            imageUrl:
+              rawTokenByAddr.get(worstTradeChart.tokenAddress)?.imageUrl ?? null,
+          }
+        : null,
     };
 
     if (walletWrappedCache.size >= MAX_WALLET_CACHE_ENTRIES) {
