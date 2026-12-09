@@ -896,7 +896,16 @@ export const getMarketWrappedData = cache(
     const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" }).slice(
       -30,
     );
-    const copycatSwarms = buildCopycatSwarms(allTrenchTokens).slice(0, 8);
+    const copycatSwarms = buildCopycatSwarms(allTrenchTokens)
+      .slice(0, 8)
+      .map((s) => ({ ...s, tokens: s.tokens.slice(0, 4) }));
+    const compactSummary = (s: typeof allTimeSummary) => ({
+      ...s,
+      hourlyBuckets: [],
+      biggestSwarm: s.biggestSwarm
+        ? { ...s.biggestSwarm, tokens: s.biggestSwarm.tokens.slice(0, 3) }
+        : null,
+    });
 
     // Prefer featured tokens that actually have stored OHLCV candles so homepage charts always render!
     const survivorCandidate =
@@ -1021,8 +1030,8 @@ export const getMarketWrappedData = cache(
       periodWindowLabel,
       periodTokenCount: periodTokens.length,
       allTrackedTokenCount: allTrenchTokens.length,
-      periodSummary: { ...periodSummary, hourlyBuckets: [] },
-      allTimeSummary: { ...allTimeSummary, hourlyBuckets: [] },
+      periodSummary: compactSummary(periodSummary),
+      allTimeSummary: compactSummary(allTimeSummary),
       launchpadTrenchRows,
       leaderboard,
       weeklyCohorts,
