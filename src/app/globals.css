@@ -1,25 +1,36 @@
 @import "tailwindcss";
 
+/*
+ * Obsidian trench palette. Token NAMES are shared across every component —
+ * only the values were retuned, so existing classes keep working.
+ */
 @theme inline {
-  --color-bg-canvas: #111410;
-  --color-bg-surface: #171c15;
-  --color-bg-elevated: #1f261c;
-  --color-bg-recessed: #0d100c;
+  --color-bg-canvas: #06080d;
+  --color-bg-surface: #0b0f17;
+  --color-bg-elevated: #121826;
+  --color-bg-recessed: #04060a;
 
-  --color-border-hairline: #2a3326;
-  --color-border-strong: #3b4635;
+  --color-border-hairline: #1a2231;
+  --color-border-strong: #283346;
 
-  --color-text-primary: #ece8dc;
-  --color-text-secondary: #a7b19e;
-  --color-text-muted: #828d79;
+  --color-text-primary: #eef1f6;
+  --color-text-secondary: #a3aec0;
+  --color-text-muted: #7a869a;
 
-  --color-accent-amber: #e8a828;
-  --color-accent-amber-soft: #2a2414;
+  --color-accent-amber: #f5a524;
+  --color-accent-amber-soft: #231a09;
+  --color-accent-emerald: #2fe39a;
+  --color-accent-crimson: #ff4d5e;
+  --color-accent-slate: #8a94a6;
 
-  --color-status-thriving: #4aba6a;
-  --color-status-surviving: #4a90b8;
-  --color-status-zombie: #d98a22;
-  --color-status-dead: #e0483e;
+  --color-status-thriving: #2fe39a;
+  --color-status-surviving: #4aa8e8;
+  --color-status-zombie: #e39a2b;
+  --color-status-dead: #ff4d5e;
+
+  --color-glass: rgb(8 11 18 / 0.66);
+  --color-glass-strong: rgb(6 8 13 / 0.86);
+  --color-glass-edge: rgb(148 163 184 / 0.16);
 
   --font-display: var(--font-oswald), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-public-sans), ui-sans-serif, system-ui, sans-serif;
@@ -28,28 +39,33 @@
 
 :root {
   color-scheme: dark;
-  scrollbar-color: #3b4635 #0d100c;
+  scrollbar-color: #283346 #04060a;
   scrollbar-width: thin;
 }
 
 html {
   scroll-behavior: smooth;
-  background-color: #111410;
-  color: #ece8dc;
+  background-color: #06080d;
+  color: #eef1f6;
 }
 
 body {
-  background-color: #111410;
-  color: #ece8dc;
+  background-color: #06080d;
+  background-image:
+    radial-gradient(1200px 600px at 50% -10%, rgb(47 227 154 / 0.05), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgb(245 165 36 / 0.04), transparent 55%);
+  background-repeat: no-repeat;
+  color: #eef1f6;
   font-family: var(--font-sans);
-  caret-color: #e8a828;
+  caret-color: #f5a524;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
 }
 
 ::selection {
-  background-color: rgba(232, 168, 40, 0.28);
-  color: #f7f4ea;
+  background-color: rgb(245 165 36 / 0.3);
+  color: #ffffff;
 }
 
 a {
@@ -57,41 +73,63 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid #e8a828;
+  outline: 2px solid #f5a524;
   outline-offset: 2px;
 }
 
+/* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0d100c;
+  background: #04060a;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #333c2e;
-  border: 1px solid #171c15;
+  background: #222b3b;
+  border: 1px solid #0b0f17;
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4a5743;
+  background: #34405a;
+}
+
+.scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(148 163 184 / 0.25) transparent;
+}
+
+.scroll-slim::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.scroll-slim::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll-slim::-webkit-scrollbar-thumb {
+  background: rgb(148 163 184 / 0.25);
+  border: 0;
 }
 
 .hazard-stripe {
-  height: 8px;
+  height: 3px;
   background: repeating-linear-gradient(
     -45deg,
-    #e8a828,
-    #e8a828 14px,
-    #141712 14px,
-    #141712 28px
+    #f5a524,
+    #f5a524 10px,
+    #06080d 10px,
+    #06080d 20px
   );
+  opacity: 0.85;
 }
 
 .dossier-divider {
-  border-top: 1px dashed #3b4635;
+  border-top: 1px dashed #283346;
 }
 
 .dispatch-stamp {
@@ -115,6 +153,110 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+/* ── Glass HUD surfaces ─────────────────────────────────────────── */
+
+.glass-hud {
+  background: linear-gradient(180deg, rgb(14 19 30 / 0.78), rgb(6 8 13 / 0.72));
+  border: 1px solid rgb(148 163 184 / 0.14);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 10px 30px -12px rgb(0 0 0 / 0.8);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+}
+
+.glass-panel {
+  background: linear-gradient(180deg, rgb(13 18 28 / 0.92), rgb(7 10 16 / 0.92));
+  border: 1px solid rgb(148 163 184 / 0.12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.glow-emerald {
+  box-shadow:
+    0 0 0 1px rgb(47 227 154 / 0.55),
+    0 0 18px -2px rgb(47 227 154 / 0.55);
+}
+
+.glow-amber {
+  box-shadow:
+    0 0 0 1px rgb(245 165 36 / 0.6),
+    0 0 18px -2px rgb(245 165 36 / 0.5);
+}
+
+.glow-crimson {
+  box-shadow:
+    0 0 0 1px rgb(255 77 94 / 0.55),
+    0 0 18px -2px rgb(255 77 94 / 0.5);
+}
+
+.text-glow-emerald {
+  text-shadow: 0 0 14px rgb(47 227 154 / 0.45);
+}
+
+.text-glow-crimson {
+  text-shadow: 0 0 14px rgb(255 77 94 / 0.45);
+}
+
+.text-glow-amber {
+  text-shadow: 0 0 14px rgb(245 165 36 / 0.45);
+}
+
+/* ── Trench map verdict auras ───────────────────────────────────── */
+
+.aura {
+  position: absolute;
+  inset: -4px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.aura-survivor {
+  box-shadow:
+    0 0 0 2px rgb(47 227 154 / 0.9),
+    0 0 16px 2px rgb(47 227 154 / 0.55);
+}
+
+.aura-rug {
+  box-shadow:
+    0 0 0 2px rgb(255 77 94 / 0.9),
+    0 0 14px 1px rgb(255 77 94 / 0.5);
+}
+
+.aura-rug::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 77 94 / 0.7);
+  opacity: 0;
+}
+
+.aura-copycat {
+  box-shadow:
+    0 0 0 2px rgb(245 165 36 / 0.9),
+    0 0 14px 1px rgb(245 165 36 / 0.45);
+}
+
+.aura-dead {
+  box-shadow:
+    0 0 0 2px rgb(138 148 166 / 0.7),
+    0 0 8px 0 rgb(138 148 166 / 0.25);
+}
+
+.btn-cta {
+  background: linear-gradient(180deg, #3cf0a8, #1fc983);
+  color: #04130c;
+  box-shadow:
+    0 0 0 1px rgb(47 227 154 / 0.6),
+    0 8px 24px -8px rgb(47 227 154 / 0.7);
+}
+
+.btn-cta:hover {
+  background: linear-gradient(180deg, #5af6b8, #2fe39a);
+}
+
+/* ── Keyframes ──────────────────────────────────────────────────── */
+
 @keyframes telemetryPulse {
   0%,
   100% {
@@ -125,13 +267,38 @@ a {
   }
 }
 
-.telemetry-pulse {
-  opacity: 1;
+@keyframes flarePulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 2px rgb(47 227 154 / 0.9),
+      0 0 14px 2px rgb(47 227 154 / 0.45);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px rgb(47 227 154 / 1),
+      0 0 26px 6px rgb(47 227 154 / 0.7);
+  }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .telemetry-pulse {
-    animation: telemetryPulse 2.2s ease-in-out infinite;
+@keyframes shockwave {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes glowBreath {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
@@ -146,14 +313,34 @@ a {
   }
 }
 
+.telemetry-pulse {
+  opacity: 1;
+}
+
 .card-reveal {
   opacity: 1;
   transform: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .telemetry-pulse {
+    animation: telemetryPulse 2.2s ease-in-out infinite;
+  }
+
   .card-reveal {
     animation: cardReveal 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .aura-survivor {
+    animation: flarePulse 2.8s ease-in-out infinite;
+  }
+
+  .aura-rug::after {
+    animation: shockwave 2.4s ease-out infinite;
+  }
+
+  .glow-breath {
+    animation: glowBreath 3.2s ease-in-out infinite;
   }
 }
 
@@ -161,4 +348,8 @@ a {
   html {
     scroll-behavior: auto;
   }
+}
+
+#global-trench-search {
+  scroll-margin-top: 140px;
 }
