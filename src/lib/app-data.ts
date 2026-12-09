@@ -10,11 +10,15 @@ import {
   type LaunchpadOgData,
   type LaunchpadPageData,
   type LaunchpadSlug,
+  type MarketWrappedData,
   type ScoringFormulaSpec,
   type SyncRunRecord,
   type TokenDirectoryEntry,
   type TokenPageData,
   type TokenWithOutcome,
+  type TraderBoardSnapshot,
+  type WalletWrappedData,
+  type WrappedPeriod,
   buildTierCapabilityReport,
 } from "./contracts";
 import {
@@ -471,3 +475,53 @@ export const getCohortOgData = cache(
     topLaunchpads,
   };
 });
+
+/**
+ * Overhaul app-data entrypoints wired during Coordinator integration
+ * (signature-locked here so parallel UI & analytics worktrees typecheck cleanly).
+ */
+export async function getMarketWrappedData(
+  period: WrappedPeriod = "weekly",
+): Promise<MarketWrappedData> {
+  const dash = await getDashboardData();
+  return {
+    period,
+    asOfIso: dash.asOfIso,
+    solPriceUsd: dash.solPriceUsd,
+    tierReport: dash.tierReport,
+    periodWindowLabel: dash.trenchSummary.windowLabel,
+    periodTokenCount: dash.totalTokens,
+    allTrackedTokenCount: dash.totalTokens,
+    periodSummary: dash.trenchSummary,
+    allTimeSummary: dash.trenchSummary,
+    launchpadTrenchRows: dash.launchpadTrenchRows,
+    leaderboard: dash.leaderboard,
+    weeklyCohorts: dash.weeklyCohorts,
+    dailyCohorts: dash.dailyCohorts,
+    copycatSwarms: dash.copycatSwarms,
+    featuredSurvivor: null,
+    featuredCasualty: null,
+    solChart: null,
+    onchainCategories: [],
+    traderBoard: null,
+    sampleWallets: [],
+    topTokensPreview: dash.trenchTokens.slice(0, 40),
+    formulaSpec: dash.formulaSpec,
+  };
+}
+
+export async function getWalletWrappedData(
+  _walletAddress: string,
+  _period: WrappedPeriod = "weekly",
+): Promise<WalletWrappedData | null> {
+  void _walletAddress;
+  void _period;
+  return null;
+}
+
+export async function getTraderBoardData(
+  _period: WrappedPeriod = "weekly",
+): Promise<TraderBoardSnapshot | null> {
+  void _period;
+  return null;
+}
