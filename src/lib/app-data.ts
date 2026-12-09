@@ -1,25 +1,36 @@
 import "server-only";
 
 import { cache } from "react";
-import { detectApiTier } from "./coingecko";
+import { createCoinGeckoClient, detectApiTier } from "./coingecko";
 import {
   LAUNCHPAD_BY_SLUG,
   type CohortOgData,
   type DashboardPageData,
+  type FeaturedTokenSpotlight,
+  type FeaturedTradeChartReceipt,
+  type HolderChartPoint,
   type LaunchpadLeaderboardRow,
   type LaunchpadOgData,
   type LaunchpadPageData,
   type LaunchpadSlug,
   type MarketWrappedData,
+  type MatchedTokenTradeSummary,
+  type OhlcvCandle,
+  type OnchainCategoryEntry,
   type ScoringFormulaSpec,
+  type SolMarketChart,
   type SyncRunRecord,
   type TokenDirectoryEntry,
   type TokenPageData,
+  type TokenTopTraderEntry,
   type TokenWithOutcome,
   type TraderBoardSnapshot,
+  type WalletTradeRecord,
   type WalletWrappedData,
   type WrappedPeriod,
+  type X4o2TraderIdentity,
   buildTierCapabilityReport,
+  isValidSolanaAddress,
 } from "./contracts";
 import {
   ALL_TRENCHES_SCOPE_LABEL,
@@ -37,29 +48,71 @@ import {
   type TrenchToken,
 } from "./scoring";
 import { getStorage, isPostgresConfigured } from "./storage";
+import {
+  WRAPPED_PERIOD_LABELS,
+  buildTraderBoardSnapshot,
+  buildWalletWrappedData,
+  filterTokensByWrappedPeriod,
+  getWrappedWindow,
+  isZeroBuyInsider,
+  type TokenMetadataEntry,
+  type TraderBoardTokenEntry,
+} from "./wrapped";
+import {
+  fetchX4o2LeaderboardWallets,
+  fetchX4o2TraderIdentity,
+} from "./x4o2/client";
 
 const CORE_SNAPSHOT_TTL_MS = 5 * 60_000;
+const TRADER_BOARD_TTL_MS = 5 * 60_000;
+const WALLET_WRAPPED_TTL_MS = 10 * 60_000;
+const MAX_WALLET_CACHE_ENTRIES = 60;
+const MAX_WALLET_TRADE_PAGES = 4;
 
 interface CoreSnapshot {
   latestSync: SyncRunRecord | null;
   tokens: TokenWithOutcome[];
   dailyCandleCountByPool: Map<string, number>;
   solPriceUsd: number | null;
+  solChart: SolMarketChart | null;
+  onchainCategories: OnchainCategoryEntry[];
   fetchedAtMs: number;
 }
 
 let cachedCoreSnapshot: CoreSnapshot | null = null;
 let inflightCoreSnapshot: Promise<CoreSnapshot> | null = null;
 
+const traderBoardCache = new Map<
+  WrappedPeriod,
+  { data: TraderBoardSnapshot; fetchedAtMs: number }
+>();
+const walletWrappedCache = new Map<
+  string,
+  { data: WalletWrappedData; fetchedAtMs: number }
+>();
+const inflightWalletWrapped = new Map<string, Promise<WalletWrappedData | null>>();
+
 export function invalidateAppDataCache(): void {
   cachedCoreSnapshot = null;
   inflightCoreSnapshot = null;
+  traderBoardCache.clear();
+  walletWrappedCache.clear();
+  inflightWalletWrapped.clear();
 }
 
 async function getReadyStorage() {
   const storage = getStorage();
   await storage.init();
   return storage;
+}
+
+function parseJsonSafe<T>(raw: string | null): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
 }
 
 async function resolveSolPriceUsd(
@@ -91,20 +144,34 @@ async function loadCoreSnapshot(): Promise<CoreSnapshot> {
   }
   inflightCoreSnapshot = (async () => {
     const storage = await getReadyStorage();
-    const [latestSync, tokens, dailyCandleCountByPool] = await Promise.all([
+    const [
+      latestSync,
+      tokens,
+      dailyCandleCountByPool,
+      solChartRaw,
+      categoriesRaw,
+    ] = await Promise.all([
       storage.getLatestSyncRun(),
       storage.listTokensWithOutcomes(),
       storage.countOhlcvCandlesByPool("day"),
+      storage.getMetadata("sol_market_chart_30d"),
+      storage.getMetadata("onchain_categories"),
     ]);
     const solPriceUsd = await resolveSolPriceUsd(
       storage,
       latestSync?.solPriceUsd,
     );
+    const solChart = parseJsonSafe<SolMarketChart>(solChartRaw);
+    const onchainCategories =
+      parseJsonSafe<OnchainCategoryEntry[]>(categoriesRaw) ?? [];
+
     const snapshot: CoreSnapshot = {
       latestSync,
       tokens,
       dailyCandleCountByPool,
       solPriceUsd,
+      solChart,
+      onchainCategories,
       fetchedAtMs: Date.now(),
     };
     if (useMemoryTtl) {
@@ -162,83 +229,83 @@ export const getDashboardData = cache(
       latestSync?.finishedAt ??
       (tokens.length > 0 ? tokens[0].snapshotAt : null);
 
-  const outcomes = tokens.map((t) => t.outcome);
-  const overallOutcomeCounts = summarizeOverallOutcomeCounts(tokens);
-  const overallSurvival1d = computeSurvivalHorizonStat(outcomes, "1d");
-  const overallSurvival7d = computeSurvivalHorizonStat(outcomes, "7d");
-  const overallSurvival30d = computeSurvivalHorizonStat(outcomes, "30d");
-  const overallMedianScore = computeMedian(outcomes.map((o) => o.score));
+    const outcomes = tokens.map((t) => t.outcome);
+    const overallOutcomeCounts = summarizeOverallOutcomeCounts(tokens);
+    const overallSurvival1d = computeSurvivalHorizonStat(outcomes, "1d");
+    const overallSurvival7d = computeSurvivalHorizonStat(outcomes, "7d");
+    const overallSurvival30d = computeSurvivalHorizonStat(outcomes, "30d");
+    const overallMedianScore = computeMedian(outcomes.map((o) => o.score));
 
-  const leaderboard = buildLaunchpadLeaderboard(tokens);
-  const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" });
-  const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" });
+    const leaderboard = buildLaunchpadLeaderboard(tokens);
+    const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" });
+    const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" });
 
-  const weeklyNote = generateWeeklyInsightNote({
-    tokens,
-    leaderboard,
-    weeklyCohorts,
-    tierReport,
-    solPriceUsd,
-    asOfIso: asOfIso ?? new Date().toISOString(),
-  });
+    const weeklyNote = generateWeeklyInsightNote({
+      tokens,
+      leaderboard,
+      weeklyCohorts,
+      tierReport,
+      solPriceUsd,
+      asOfIso: asOfIso ?? new Date().toISOString(),
+    });
 
-  const trenchTokens = classifyTrenchTokens(tokens, asOfIso, {
-    dailyCandleCountByPool,
-  });
-  const copycatSwarms = buildCopycatSwarms(trenchTokens);
-  const launchpadTrenchRows = buildLaunchpadTrenchRows(trenchTokens);
-  const trenchSummary = buildTrenchDaySummary(trenchTokens, {
-    scopeLabel: ALL_TRENCHES_SCOPE_LABEL,
-    asOfIso,
-  });
+    const trenchTokens = classifyTrenchTokens(tokens, asOfIso, {
+      dailyCandleCountByPool,
+    });
+    const copycatSwarms = buildCopycatSwarms(trenchTokens);
+    const launchpadTrenchRows = buildLaunchpadTrenchRows(trenchTokens);
+    const trenchSummary = buildTrenchDaySummary(trenchTokens, {
+      scopeLabel: ALL_TRENCHES_SCOPE_LABEL,
+      asOfIso,
+    });
 
-  const topThrivingTokens = tokens
-    .filter((t) => t.outcome.outcomeClass === "thriving")
-    .sort((a, b) => {
-      if (b.outcome.score !== a.outcome.score) {
-        return b.outcome.score - a.outcome.score;
-      }
-      return b.reserveUsd - a.reserveUsd;
-    })
-    .slice(0, 6);
+    const topThrivingTokens = tokens
+      .filter((t) => t.outcome.outcomeClass === "thriving")
+      .sort((a, b) => {
+        if (b.outcome.score !== a.outcome.score) {
+          return b.outcome.score - a.outcome.score;
+        }
+        return b.reserveUsd - a.reserveUsd;
+      })
+      .slice(0, 6);
 
-  const notableDeadTokens = tokens
-    .filter((t) => t.outcome.outcomeClass === "dead")
-    .sort((a, b) => {
-      const aPeak = a.outcome.peakValuationUsd ?? a.effectiveValuationUsd ?? 0;
-      const bPeak = b.outcome.peakValuationUsd ?? b.effectiveValuationUsd ?? 0;
-      if (bPeak !== aPeak) return bPeak - aPeak;
-      return b.volume24hUsd - a.volume24hUsd;
-    })
-    .slice(0, 6);
+    const notableDeadTokens = tokens
+      .filter((t) => t.outcome.outcomeClass === "dead")
+      .sort((a, b) => {
+        const aPeak = a.outcome.peakValuationUsd ?? a.effectiveValuationUsd ?? 0;
+        const bPeak = b.outcome.peakValuationUsd ?? b.effectiveValuationUsd ?? 0;
+        if (bPeak !== aPeak) return bPeak - aPeak;
+        return b.volume24hUsd - a.volume24hUsd;
+      })
+      .slice(0, 6);
 
-  return {
-    asOfIso,
-    solPriceUsd,
-    tierReport,
-    latestSync,
-    totalTokens: tokens.length,
-    activeLaunchpadCount: leaderboard.length,
-    overallOutcomeCounts,
-    overallSurvival1d,
-    overallSurvival7d,
-    overallSurvival30d,
-    overallMedianScore,
-    leaderboard,
-    weeklyCohorts,
-    dailyCohorts,
-    formulaSpec: SCORING_FORMULA_SPEC,
-    weeklyNote,
-    topThrivingTokens,
-    notableDeadTokens,
-    tokenDirectory: toTokenDirectory(trenchTokens),
-    simulationTokens: trenchTokens,
-    trenchTokens,
-    trenchSummary,
-    copycatSwarms,
-    launchpadTrenchRows,
-  };
-});
+    return {
+      asOfIso,
+      solPriceUsd,
+      tierReport,
+      latestSync,
+      totalTokens: tokens.length,
+      activeLaunchpadCount: leaderboard.length,
+      overallOutcomeCounts,
+      overallSurvival1d,
+      overallSurvival7d,
+      overallSurvival30d,
+      overallMedianScore,
+      leaderboard,
+      weeklyCohorts,
+      dailyCohorts,
+      formulaSpec: SCORING_FORMULA_SPEC,
+      weeklyNote,
+      topThrivingTokens,
+      notableDeadTokens,
+      tokenDirectory: toTokenDirectory(trenchTokens),
+      trenchTokens,
+      trenchSummary,
+      copycatSwarms,
+      launchpadTrenchRows,
+    };
+  },
+);
 
 function emptyLeaderboardRow(slug: LaunchpadSlug): LaunchpadLeaderboardRow {
   const lp = LAUNCHPAD_BY_SLUG[slug];
@@ -285,57 +352,56 @@ export const getLaunchpadPageData = cache(
       latestSync?.finishedAt ??
       (tokens.length > 0 ? tokens[0].snapshotAt : null);
 
-  const board = buildLaunchpadLeaderboard(tokens);
-  const summary =
-    board.find((row) => row.launchpadSlug === slug) ??
-    emptyLeaderboardRow(slug);
+    const board = buildLaunchpadLeaderboard(tokens);
+    const summary =
+      board.find((row) => row.launchpadSlug === slug) ??
+      emptyLeaderboardRow(slug);
 
-  const weeklyCohorts = buildCohortSeries(tokens, {
-    granularity: "week",
-    launchpadSlug: slug,
-  });
-  const dailyCohorts = buildCohortSeries(tokens, {
-    granularity: "day",
-    launchpadSlug: slug,
-  });
+    const weeklyCohorts = buildCohortSeries(tokens, {
+      granularity: "week",
+      launchpadSlug: slug,
+    });
+    const dailyCohorts = buildCohortSeries(tokens, {
+      granularity: "day",
+      launchpadSlug: slug,
+    });
 
-  // Classify across allTokens first so cross-launchpad clones (e.g. $PQC, $QI)
-  // preserve their true global clone swarm context!
-  const allTrenchTokens = classifyTrenchTokens(allTokens, asOfIso, {
-    dailyCandleCountByPool,
-  });
-  const sectorTrenchTokens = allTrenchTokens.filter(
-    (t) => t.launchpadSlug === slug,
-  );
-  const copycatSwarms = buildCopycatSwarms(sectorTrenchTokens);
-  const trenchSummary = buildTrenchDaySummary(sectorTrenchTokens, {
-    scopeLabel: launchpad.name,
-    asOfIso,
-  });
+    const allTrenchTokens = classifyTrenchTokens(allTokens, asOfIso, {
+      dailyCandleCountByPool,
+    });
+    const sectorTrenchTokens = allTrenchTokens.filter(
+      (t) => t.launchpadSlug === slug,
+    );
+    const copycatSwarms = buildCopycatSwarms(sectorTrenchTokens);
+    const trenchSummary = buildTrenchDaySummary(sectorTrenchTokens, {
+      scopeLabel: launchpad.name,
+      asOfIso,
+    });
 
-  const sortedTokens = [...tokens].sort((a, b) => {
-    if (b.outcome.score !== a.outcome.score) {
-      return b.outcome.score - a.outcome.score;
-    }
-    return b.reserveUsd - a.reserveUsd;
-  });
+    const sortedTokens = [...tokens].sort((a, b) => {
+      if (b.outcome.score !== a.outcome.score) {
+        return b.outcome.score - a.outcome.score;
+      }
+      return b.reserveUsd - a.reserveUsd;
+    });
 
-  return {
-    launchpad,
-    asOfIso,
-    solPriceUsd,
-    tierReport,
-    summary,
-    weeklyCohorts,
-    dailyCohorts,
-    tokens: sortedTokens,
-    trenchTokens: sectorTrenchTokens,
-    trenchSummary,
-    copycatSwarms,
-    formulaSpec: SCORING_FORMULA_SPEC,
-    tokenDirectory: toTokenDirectory(allTrenchTokens),
-  };
-});
+    return {
+      launchpad,
+      asOfIso,
+      solPriceUsd,
+      tierReport,
+      summary,
+      weeklyCohorts,
+      dailyCohorts,
+      tokens: sortedTokens,
+      trenchTokens: sectorTrenchTokens,
+      trenchSummary,
+      copycatSwarms,
+      formulaSpec: SCORING_FORMULA_SPEC,
+      tokenDirectory: [],
+    };
+  },
+);
 
 export const getTokenPageData = cache(
   async (address: string): Promise<TokenPageData | null> => {
@@ -354,50 +420,153 @@ export const getTokenPageData = cache(
     const launchpad = LAUNCHPAD_BY_SLUG[token.launchpadSlug];
     if (!launchpad) return null;
 
-    const [dailyOhlcv, hourlyOhlcv, snapshots] = await Promise.all([
+    const [
+      initialDailyOhlcv,
+      initialHourlyOhlcv,
+      snapshots,
+      initialHoldersRow,
+      initialTradersRow,
+    ] = await Promise.all([
       storage.getOhlcvCandles(token.poolAddress, "day"),
       storage.getOhlcvCandles(token.poolAddress, "hour"),
       storage.getSnapshots(token.tokenAddress),
+      storage.getTokenHoldersChart?.(token.tokenAddress, "30") ??
+        Promise.resolve(null),
+      storage.getTokenTopTraders?.(token.tokenAddress) ?? Promise.resolve(null),
     ]);
+    let dailyOhlcv = initialDailyOhlcv;
+    let hourlyOhlcv = initialHourlyOhlcv;
+    let holdersRow = initialHoldersRow;
+    let tradersRow = initialTradersRow;
 
     const tier = detectApiTier();
+    const needsOhlcv = dailyOhlcv.length === 0;
+    const needsHoldersChart = tier === "analyst" && !holdersRow;
+    const needsTopTraders = tier === "analyst" && !tradersRow;
+
+    if (needsOhlcv || needsHoldersChart || needsTopTraders) {
+      try {
+        const client = createCoinGeckoClient();
+        const fetchedAt = new Date().toISOString();
+        const [freshDay, freshHour, freshHolders, freshTraders] =
+          await Promise.all([
+            needsOhlcv
+              ? client
+                  .fetchPoolOhlcv(token.poolAddress, "day", 90)
+                  .catch(() => [] as OhlcvCandle[])
+              : Promise.resolve(dailyOhlcv),
+            needsOhlcv
+              ? client
+                  .fetchPoolOhlcv(token.poolAddress, "hour", 168)
+                  .catch(() => [] as OhlcvCandle[])
+              : Promise.resolve(hourlyOhlcv),
+            needsHoldersChart
+              ? client
+                  .fetchTokenHoldersChart(token.tokenAddress, "30")
+                  .catch(() => [] as HolderChartPoint[])
+              : Promise.resolve(holdersRow?.points ?? []),
+            needsTopTraders
+              ? client
+                  .fetchTokenTopTraders(token.tokenAddress, 30)
+                  .catch(() => [] as TokenTopTraderEntry[])
+              : Promise.resolve(tradersRow?.traders ?? []),
+          ]);
+
+        const persistOps: Promise<void>[] = [];
+        if (needsOhlcv && freshDay.length > 0) {
+          dailyOhlcv = freshDay;
+          persistOps.push(
+            storage.upsertOhlcvCandles(token.poolAddress, "day", freshDay),
+          );
+        }
+        if (needsOhlcv && freshHour.length > 0) {
+          hourlyOhlcv = freshHour;
+          persistOps.push(
+            storage.upsertOhlcvCandles(token.poolAddress, "hour", freshHour),
+          );
+        }
+        if (
+          needsHoldersChart &&
+          freshHolders.length > 0 &&
+          storage.upsertTokenHoldersChart
+        ) {
+          holdersRow = { points: freshHolders, fetchedAt };
+          persistOps.push(
+            storage.upsertTokenHoldersChart(
+              token.tokenAddress,
+              "30",
+              freshHolders,
+              fetchedAt,
+            ),
+          );
+        }
+        if (
+          needsTopTraders &&
+          freshTraders.length > 0 &&
+          storage.upsertTokenTopTraders
+        ) {
+          tradersRow = { traders: freshTraders, fetchedAt };
+          persistOps.push(
+            storage.upsertTokenTopTraders(
+              token.tokenAddress,
+              freshTraders,
+              fetchedAt,
+            ),
+          );
+        }
+        if (persistOps.length > 0) {
+          await Promise.allSettled(persistOps);
+        }
+      } catch {
+        // Keep stored snapshot data cleanly if upstream is transiently unavailable.
+      }
+    }
+
     const tierReport = buildTierCapabilityReport(tier);
     const asOfIso = latestSync?.finishedAt ?? token.snapshotAt;
 
-  const classifyOptions = { dailyCandleCountByPool };
-  const allTrenchTokens = classifyTrenchTokens(
-    allTokens,
-    asOfIso,
-    classifyOptions,
-  );
-  const trenchToken =
-    allTrenchTokens.find((t) => t.tokenAddress === token.tokenAddress) ??
-    classifyTrenchTokens([token], asOfIso, classifyOptions)[0];
+    const updatedCandleMap = new Map(dailyCandleCountByPool);
+    if (dailyOhlcv.length > 0) {
+      updatedCandleMap.set(token.poolAddress, dailyOhlcv.length);
+    }
 
-  const cloneSiblings = trenchToken.copyCluster
-    ? allTrenchTokens.filter(
-        (t) =>
-          t.tokenAddress !== trenchToken.tokenAddress &&
-          t.copyCluster?.normalizedSymbol ===
-            trenchToken.copyCluster?.normalizedSymbol,
-      )
-    : [];
+    const classifyOptions = { dailyCandleCountByPool: updatedCandleMap };
+    const allTrenchTokens = classifyTrenchTokens(
+      allTokens,
+      asOfIso,
+      classifyOptions,
+    );
+    const trenchToken =
+      allTrenchTokens.find((t) => t.tokenAddress === token.tokenAddress) ??
+      classifyTrenchTokens([token], asOfIso, classifyOptions)[0];
 
-  return {
-    token,
-    trenchToken,
-    cloneSiblings,
-    launchpad,
-    asOfIso,
-    solPriceUsd,
-    tierReport,
-    dailyOhlcv,
-    hourlyOhlcv,
-    snapshots,
-    formulaSpec: SCORING_FORMULA_SPEC,
-    tokenDirectory: toTokenDirectory(allTrenchTokens),
-  };
-});
+    const cloneSiblings = trenchToken.copyCluster
+      ? allTrenchTokens.filter(
+          (t) =>
+            t.tokenAddress !== trenchToken.tokenAddress &&
+            t.copyCluster?.normalizedSymbol ===
+              trenchToken.copyCluster?.normalizedSymbol,
+        )
+      : [];
+
+    return {
+      token,
+      trenchToken,
+      cloneSiblings,
+      launchpad,
+      asOfIso,
+      solPriceUsd,
+      tierReport,
+      dailyOhlcv,
+      hourlyOhlcv,
+      snapshots,
+      holdersChart: holdersRow?.points ?? [],
+      topTraders: tradersRow?.traders ?? [],
+      formulaSpec: SCORING_FORMULA_SPEC,
+      tokenDirectory: [],
+    };
+  },
+);
 
 export async function getLaunchpadOgData(
   slug: LaunchpadSlug,
@@ -418,110 +587,690 @@ export const getCohortOgData = cache(
     const { latestSync, tokens, dailyCandleCountByPool } =
       await loadCoreSnapshot();
 
-  if (tokens.length === 0) return null;
+    if (tokens.length === 0) return null;
 
-  const asOfIso = latestSync?.finishedAt ?? tokens[0].snapshotAt;
-  const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" });
-  const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" });
+    const asOfIso = latestSync?.finishedAt ?? tokens[0].snapshotAt;
+    const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" });
+    const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" });
 
-  const cohort =
-    cohortKey === "latest"
-      ? (weeklyCohorts[weeklyCohorts.length - 1] ??
-        dailyCohorts[dailyCohorts.length - 1] ??
-        null)
-      : (weeklyCohorts.find((c) => c.cohortKey === cohortKey) ??
-        dailyCohorts.find((c) => c.cohortKey === cohortKey) ??
-        null);
+    const cohort =
+      cohortKey === "latest"
+        ? (weeklyCohorts[weeklyCohorts.length - 1] ??
+          dailyCohorts[dailyCohorts.length - 1] ??
+          null)
+        : (weeklyCohorts.find((c) => c.cohortKey === cohortKey) ??
+          dailyCohorts.find((c) => c.cohortKey === cohortKey) ??
+          null);
 
-  if (!cohort) return null;
+    if (!cohort) return null;
 
-  const allTrenchTokens = classifyTrenchTokens(tokens, asOfIso, {
-    dailyCandleCountByPool,
-  });
-  const trenchSummary = buildTrenchDaySummary(allTrenchTokens, {
-    scopeLabel: ALL_TRENCHES_SCOPE_LABEL,
-    asOfIso,
-  });
-  const trenchRows = buildLaunchpadTrenchRows(allTrenchTokens);
-  const trenchBySlug = new Map(trenchRows.map((r) => [r.launchpadSlug, r]));
+    const allTrenchTokens = classifyTrenchTokens(tokens, asOfIso, {
+      dailyCandleCountByPool,
+    });
+    const trenchSummary = buildTrenchDaySummary(allTrenchTokens, {
+      scopeLabel: ALL_TRENCHES_SCOPE_LABEL,
+      asOfIso,
+    });
+    const trenchRows = buildLaunchpadTrenchRows(allTrenchTokens);
+    const trenchBySlug = new Map(trenchRows.map((r) => [r.launchpadSlug, r]));
 
-  const cohortTokens = tokens.filter((t) =>
-    cohort.granularity === "week"
-      ? t.outcome.cohortWeek === cohort.cohortKey
-      : t.outcome.cohortDay === cohort.cohortKey,
-  );
+    const cohortTokens = tokens.filter((t) =>
+      cohort.granularity === "week"
+        ? t.outcome.cohortWeek === cohort.cohortKey
+        : t.outcome.cohortDay === cohort.cohortKey,
+    );
 
-  const cohortLeaderboard = buildLaunchpadLeaderboard(cohortTokens);
-  const topLaunchpads = cohortLeaderboard.slice(0, 4).map((row) => {
-    const tr = trenchBySlug.get(row.launchpadSlug);
+    const cohortLeaderboard = buildLaunchpadLeaderboard(cohortTokens);
+    const topLaunchpads = cohortLeaderboard.slice(0, 4).map((row) => {
+      const tr = trenchBySlug.get(row.launchpadSlug);
+      return {
+        name: row.shortName,
+        tokenCount: tr?.totalTokens ?? row.totalTokens,
+        survival7dPct: row.survival7d.ratePct,
+        medianScore: row.medianScore,
+        survivorsCount: tr?.survivorsCount ?? 0,
+        rugsCount: tr?.rugsCount ?? 0,
+        survivalRatePct: tr?.survivalRatePct ?? 0,
+      };
+    });
+
+    const tier = detectApiTier();
+
     return {
-      name: row.shortName,
-      tokenCount: tr?.totalTokens ?? row.totalTokens,
-      survival7dPct: row.survival7d.ratePct,
-      medianScore: row.medianScore,
-      survivorsCount: tr?.survivorsCount ?? 0,
-      rugsCount: tr?.rugsCount ?? 0,
-      survivalRatePct: tr?.survivalRatePct ?? 0,
+      cohort,
+      trenchSummary,
+      asOfDate: asOfIso.slice(0, 10),
+      tier,
+      topLaunchpads,
     };
-  });
+  },
+);
 
-  const tier = detectApiTier();
+export const getTraderBoardData = cache(
+  async (period: WrappedPeriod = "weekly"): Promise<TraderBoardSnapshot | null> => {
+    const useMemoryTtl =
+      process.env.NODE_ENV === "production" || isPostgresConfigured();
+    const cached = traderBoardCache.get(period);
+    if (
+      useMemoryTtl &&
+      cached &&
+      Date.now() - cached.fetchedAtMs < TRADER_BOARD_TTL_MS
+    ) {
+      return cached.data;
+    }
+
+    const { latestSync, tokens } = await loadCoreSnapshot();
+    if (tokens.length === 0) return null;
+
+    const storage = await getReadyStorage();
+    const asOfIso =
+      latestSync?.finishedAt ?? tokens[0].snapshotAt ?? new Date().toISOString();
+
+    // Candidate tokens prioritized by volume and reserve so we pick up enriched top_traders rows.
+    const byVolume = [...tokens]
+      .sort((a, b) => b.volume24hUsd - a.volume24hUsd)
+      .slice(0, 20);
+    const byReserve = [...tokens]
+      .sort((a, b) => b.reserveUsd - a.reserveUsd)
+      .slice(0, 16);
+    const seen = new Set<string>();
+    const seedCandidates: TokenWithOutcome[] = [];
+    for (const t of [...byVolume, ...byReserve]) {
+      if (seen.has(t.tokenAddress)) continue;
+      seen.add(t.tokenAddress);
+      seedCandidates.push(t);
+    }
+
+    const [traderResults, x4o2Identities] = await Promise.all([
+      Promise.all(
+        seedCandidates.map(async (t) => {
+          const row = await storage.getTokenTopTraders?.(t.tokenAddress);
+          return {
+            token: t,
+            traders: row?.traders ?? [],
+          };
+        }),
+      ),
+      fetchX4o2LeaderboardWallets(period).catch(() => [] as X4o2TraderIdentity[]),
+    ]);
+
+    const tokenEntries: TraderBoardTokenEntry[] = [];
+    for (const item of traderResults) {
+      const holders = item.token.securityAndHolders?.topHoldersDetailed ?? [];
+      if (item.traders.length === 0 && holders.length === 0) continue;
+      tokenEntries.push({
+        tokenAddress: item.token.tokenAddress,
+        symbol: item.token.symbol,
+        traders: item.traders,
+        topHolders: holders,
+      });
+    }
+
+    const x4o2ByWallet = new Map<string, X4o2TraderIdentity>(
+      x4o2Identities.map((id) => [id.walletAddress, id]),
+    );
+
+    const snapshot = buildTraderBoardSnapshot({
+      period,
+      asOfIso,
+      tokenEntries,
+      x4o2ByWallet,
+      limit: 25,
+    });
+
+    if (useMemoryTtl) {
+      traderBoardCache.set(period, { data: snapshot, fetchedAtMs: Date.now() });
+    }
+    return snapshot;
+  },
+);
+
+async function buildFeaturedSpotlight(
+  trenchToken: TrenchToken | null,
+  rawToken: TokenWithOutcome | undefined,
+  storage: Awaited<ReturnType<typeof getReadyStorage>>,
+): Promise<FeaturedTokenSpotlight | null> {
+  if (!trenchToken) return null;
+  const [dailyOhlcv, hourlyOhlcv, holdersRow, tradersRow] = await Promise.all([
+    storage.getOhlcvCandles(trenchToken.poolAddress, "day"),
+    storage.getOhlcvCandles(trenchToken.poolAddress, "hour"),
+    storage.getTokenHoldersChart?.(trenchToken.tokenAddress, "30") ??
+      Promise.resolve(null),
+    storage.getTokenTopTraders?.(trenchToken.tokenAddress) ??
+      Promise.resolve(null),
+  ]);
+  const ohlcv = dailyOhlcv.length >= 2 ? dailyOhlcv : hourlyOhlcv;
+  const topTrader = tradersRow?.traders?.[0] ?? null;
 
   return {
-    cohort,
-    trenchSummary,
-    asOfDate: asOfIso.slice(0, 10),
-    tier,
-    topLaunchpads,
+    tokenAddress: trenchToken.tokenAddress,
+    poolAddress: trenchToken.poolAddress,
+    symbol: trenchToken.symbol,
+    name: trenchToken.name,
+    launchpadSlug: trenchToken.launchpadSlug,
+    launchpadName: trenchToken.launchpadName,
+    verdict: trenchToken.verdict,
+    verdictReason: trenchToken.verdictReason,
+    score: trenchToken.score,
+    reserveUsd: trenchToken.reserveUsd,
+    volume24hUsd: trenchToken.volume24hUsd,
+    fdvUsd: rawToken?.fdvUsd ?? null,
+    athDrawdownPct: trenchToken.athDrawdownPct,
+    priceChange24hPct: trenchToken.priceChange24hPct,
+    holdersCount: trenchToken.holdersCount,
+    ohlcv,
+    holdersChart: holdersRow?.points ?? [],
+    topTrader,
   };
-});
+}
 
-/**
- * Overhaul app-data entrypoints wired during Coordinator integration
- * (signature-locked here so parallel UI & analytics worktrees typecheck cleanly).
- */
-export async function getMarketWrappedData(
-  period: WrappedPeriod = "weekly",
-): Promise<MarketWrappedData> {
-  const dash = await getDashboardData();
+function selectCompactPreviewTokens(
+  trenchTokens: readonly TrenchToken[],
+): TrenchToken[] {
+  const picked = new Map<string, TrenchToken>();
+  const take = (
+    predicate: (t: TrenchToken) => boolean,
+    sortFn: (a: TrenchToken, b: TrenchToken) => number,
+    limit: number,
+  ) => {
+    const matches = trenchTokens.filter(predicate).sort(sortFn);
+    for (const t of matches) {
+      if (picked.size >= 48) break;
+      if (!picked.has(t.tokenAddress)) {
+        picked.set(t.tokenAddress, t);
+        if (--limit <= 0) break;
+      }
+    }
+  };
+  take(
+    (t) => t.verdict === "survivor",
+    (a, b) => b.score - a.score || b.reserveUsd - a.reserveUsd,
+    12,
+  );
+  take(
+    (t) => t.verdict === "rug",
+    (a, b) => b.volume24hUsd - a.volume24hUsd,
+    12,
+  );
+  take(
+    (t) => t.verdict === "copycat",
+    (a, b) =>
+      (b.copyCluster?.clusterSize ?? 0) - (a.copyCluster?.clusterSize ?? 0) ||
+      b.volume24hUsd - a.volume24hUsd,
+    12,
+  );
+  take(
+    (t) => t.verdict === "dead" || t.verdict === "zombie",
+    (a, b) => b.volume24hUsd - a.volume24hUsd,
+    12,
+  );
+  return [...picked.values()];
+}
+
+export const getMarketWrappedData = cache(
+  async (period: WrappedPeriod = "weekly"): Promise<MarketWrappedData> => {
+    const {
+      latestSync,
+      tokens,
+      dailyCandleCountByPool,
+      solPriceUsd,
+      solChart,
+      onchainCategories,
+    } = await loadCoreSnapshot();
+
+    const storage = await getReadyStorage();
+    const tier = detectApiTier();
+    const tierReport = buildTierCapabilityReport(tier);
+    const asOfIso =
+      latestSync?.finishedAt ??
+      (tokens.length > 0 ? tokens[0].snapshotAt : null);
+
+    const allTrenchTokens = classifyTrenchTokens(tokens, asOfIso, {
+      dailyCandleCountByPool,
+    });
+    const periodTokens = filterTokensByWrappedPeriod(
+      allTrenchTokens,
+      period,
+      asOfIso,
+    );
+
+    const windowMeta = getWrappedWindow(
+      period,
+      asOfIso ?? new Date().toISOString(),
+    );
+    const periodWindowLabel = `${WRAPPED_PERIOD_LABELS[period]} · ${windowMeta.windowLabel}`;
+
+    const allTimeSummary = buildTrenchDaySummary(allTrenchTokens, {
+      scopeLabel: ALL_TRENCHES_SCOPE_LABEL,
+      asOfIso,
+    });
+    const periodSummary = buildTrenchDaySummary(
+      periodTokens.length > 0 ? periodTokens : allTrenchTokens,
+      {
+        scopeLabel:
+          periodTokens.length > 0
+            ? `${WRAPPED_PERIOD_LABELS[period]} Solana Launches`
+            : ALL_TRENCHES_SCOPE_LABEL,
+        asOfIso,
+      },
+    );
+
+    const launchpadTrenchRows = buildLaunchpadTrenchRows(allTrenchTokens);
+    const leaderboard = buildLaunchpadLeaderboard(tokens);
+    const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" });
+    const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" });
+    const copycatSwarms = buildCopycatSwarms(allTrenchTokens).slice(0, 12);
+
+    // Prefer featured tokens that actually have stored OHLCV candles so homepage charts always render!
+    const survivorCandidate =
+      (allTimeSummary.topSurvivor &&
+      (dailyCandleCountByPool.get(allTimeSummary.topSurvivor.poolAddress) ?? 0) >=
+        2
+        ? allTimeSummary.topSurvivor
+        : null) ??
+      allTrenchTokens
+        .filter(
+          (t) =>
+            t.verdict === "survivor" &&
+            (dailyCandleCountByPool.get(t.poolAddress) ?? 0) >= 2,
+        )
+        .sort((a, b) => b.score - a.score || b.reserveUsd - a.reserveUsd)[0] ??
+      allTimeSummary.topSurvivor;
+
+    const casualtyCandidate =
+      (allTimeSummary.biggestRug &&
+      (dailyCandleCountByPool.get(allTimeSummary.biggestRug.poolAddress) ?? 0) >=
+        2
+        ? allTimeSummary.biggestRug
+        : null) ??
+      allTrenchTokens
+        .filter(
+          (t) =>
+            t.verdict === "rug" &&
+            (dailyCandleCountByPool.get(t.poolAddress) ?? 0) >= 2,
+        )
+        .sort((a, b) => b.volume24hUsd - a.volume24hUsd)[0] ??
+      allTimeSummary.biggestRug;
+
+    const rawByAddr = new Map(tokens.map((t) => [t.tokenAddress, t]));
+    const [featuredSurvivor, featuredCasualty, traderBoard] = await Promise.all(
+      [
+        buildFeaturedSpotlight(
+          survivorCandidate,
+          survivorCandidate
+            ? rawByAddr.get(survivorCandidate.tokenAddress)
+            : undefined,
+          storage,
+        ),
+        buildFeaturedSpotlight(
+          casualtyCandidate,
+          casualtyCandidate
+            ? rawByAddr.get(casualtyCandidate.tokenAddress)
+            : undefined,
+          storage,
+        ),
+        getTraderBoardData(period),
+      ],
+    );
+
+    const sampleWallets: MarketWrappedData["sampleWallets"] = [];
+    const seenSamples = new Set<string>();
+    const addSample = (
+      address: string,
+      label: string,
+      sublabel: string,
+      pnlUsd: number | null,
+      kind: "winner" | "loser" | "active",
+    ) => {
+      if (seenSamples.has(address) || sampleWallets.length >= 3) return;
+      seenSamples.add(address);
+      sampleWallets.push({ address, label, sublabel, pnlUsd, kind });
+    };
+
+    const humanWinners =
+      traderBoard?.winners.filter((w) => !w.isZeroBuyInsider) ?? [];
+    if (humanWinners[0]) {
+      const w = humanWinners[0];
+      addSample(
+        w.walletAddress,
+        w.x4o2Identity?.handle ? `@${w.x4o2Identity.handle}` : "Top Winner",
+        `$${w.bestTokenSymbol.replace(/^\$+/, "")} · ${w.buyCount} buys`,
+        w.realizedPnlUsd,
+        "winner",
+      );
+    }
+    if (humanWinners[1]) {
+      const w = humanWinners[1];
+      addSample(
+        w.walletAddress,
+        w.x4o2Identity?.handle ? `@${w.x4o2Identity.handle}` : "Active Trader",
+        `$${w.bestTokenSymbol.replace(/^\$+/, "")} · ${w.buyCount + w.sellCount} trades`,
+        w.realizedPnlUsd,
+        "active",
+      );
+    }
+    const worstLoser = traderBoard?.losers[0];
+    if (worstLoser) {
+      addSample(
+        worstLoser.walletAddress,
+        worstLoser.x4o2Identity?.handle
+          ? `@${worstLoser.x4o2Identity.handle}`
+          : "Trench Casualty",
+        `$${(worstLoser.worstTokenSymbol ?? worstLoser.bestTokenSymbol).replace(/^\$+/, "")}`,
+        worstLoser.unrealizedPnlUsd ?? worstLoser.realizedPnlUsd,
+        "loser",
+      );
+    }
+    // Fallback to top trader from featured survivor/casualty if board has fewer than 3 entries
+    for (const sp of [featuredSurvivor, featuredCasualty]) {
+      if (sp?.topTrader && sampleWallets.length < 3) {
+        addSample(
+          sp.topTrader.address,
+          sp.topTrader.totalBuyCount === 0
+            ? `${sp.symbol} Top Seller`
+            : `${sp.symbol} Top Trader`,
+          `${sp.launchpadName}`,
+          sp.topTrader.realizedPnlUsd,
+          sp.topTrader.totalBuyCount === 0 ? "active" : "winner",
+        );
+      }
+    }
+
+    return {
+      period,
+      asOfIso,
+      solPriceUsd,
+      tierReport,
+      periodWindowLabel,
+      periodTokenCount: periodTokens.length,
+      allTrackedTokenCount: allTrenchTokens.length,
+      periodSummary,
+      allTimeSummary,
+      launchpadTrenchRows,
+      leaderboard,
+      weeklyCohorts,
+      dailyCohorts,
+      copycatSwarms,
+      featuredSurvivor,
+      featuredCasualty,
+      solChart,
+      onchainCategories: onchainCategories.slice(0, 12),
+      traderBoard,
+      sampleWallets,
+      topTokensPreview: selectCompactPreviewTokens(
+        periodTokens.length >= 12 ? periodTokens : allTrenchTokens,
+      ),
+      formulaSpec: SCORING_FORMULA_SPEC,
+    };
+  },
+);
+
+async function buildTradeChartReceipt(
+  trade: MatchedTokenTradeSummary | null,
+  period: WrappedPeriod,
+  client: ReturnType<typeof createCoinGeckoClient>,
+  storage: Awaited<ReturnType<typeof getReadyStorage>>,
+  walletPnlTokenMap: Map<
+    string,
+    { averageBuyPriceUsd: number | null; averageSellPriceUsd: number | null }
+  >,
+): Promise<FeaturedTradeChartReceipt | null> {
+  if (!trade) return null;
+  const timeframe: "hour" | "day" = period === "monthly" ? "day" : "hour";
+  const holderDays: "7" | "30" = period === "daily" ? "7" : "30";
+
+  let poolAddress = trade.poolAddress;
+  if (!poolAddress) {
+    const stored = await storage.getTokenPool(trade.tokenAddress);
+    poolAddress = stored?.poolAddress ?? null;
+  }
+
+  const [candles, holdersChart, topTraders] = await Promise.all([
+    poolAddress
+      ? storage.getOhlcvCandles(poolAddress, timeframe).then(async (stored) => {
+          if (stored.length >= 4) return stored;
+          return client
+            .fetchPoolOhlcv(poolAddress, timeframe, timeframe === "hour" ? 168 : 60)
+            .catch(() => [] as OhlcvCandle[]);
+        })
+      : Promise.resolve([] as OhlcvCandle[]),
+    client
+      .fetchTokenHoldersChart(trade.tokenAddress, holderDays)
+      .catch(() => [] as HolderChartPoint[]),
+    client
+      .fetchTokenTopTraders(trade.tokenAddress, 10)
+      .catch(() => [] as TokenTopTraderEntry[]),
+  ]);
+
+  const humanTop =
+    topTraders.find((t) => t.totalBuyCount > 0) ?? topTraders[0] ?? null;
+  const lifetimeStats = walletPnlTokenMap.get(trade.tokenAddress);
+
   return {
-    period,
-    asOfIso: dash.asOfIso,
-    solPriceUsd: dash.solPriceUsd,
-    tierReport: dash.tierReport,
-    periodWindowLabel: dash.trenchSummary.windowLabel,
-    periodTokenCount: dash.totalTokens,
-    allTrackedTokenCount: dash.totalTokens,
-    periodSummary: dash.trenchSummary,
-    allTimeSummary: dash.trenchSummary,
-    launchpadTrenchRows: dash.launchpadTrenchRows,
-    leaderboard: dash.leaderboard,
-    weeklyCohorts: dash.weeklyCohorts,
-    dailyCohorts: dash.dailyCohorts,
-    copycatSwarms: dash.copycatSwarms,
-    featuredSurvivor: null,
-    featuredCasualty: null,
-    solChart: null,
-    onchainCategories: [],
-    traderBoard: null,
-    sampleWallets: [],
-    topTokensPreview: dash.trenchTokens.slice(0, 40),
-    formulaSpec: dash.formulaSpec,
+    tokenAddress: trade.tokenAddress,
+    symbol: trade.symbol,
+    name: trade.name,
+    poolAddress,
+    timeframe,
+    candles,
+    holdersChart,
+    walletMarkers: trade.markers,
+    avgBuyPriceUsd:
+      trade.avgBuyPriceUsd ?? lifetimeStats?.averageBuyPriceUsd ?? null,
+    avgSellPriceUsd:
+      trade.avgSellPriceUsd ?? lifetimeStats?.averageSellPriceUsd ?? null,
+    topTraderComparison: humanTop
+      ? {
+          address: humanTop.address,
+          realizedPnlUsd: humanTop.realizedPnlUsd,
+          avgBuyPriceUsd: humanTop.averageBuyPriceUsd,
+          avgSellPriceUsd: humanTop.averageSellPriceUsd,
+          totalBuyCount: humanTop.totalBuyCount,
+          totalSellCount: humanTop.totalSellCount,
+          isZeroBuyInsider: isZeroBuyInsider({
+            buyCount: humanTop.totalBuyCount,
+            sellCount: humanTop.totalSellCount,
+            sellUsd: humanTop.totalSellUsd ?? 0,
+          }),
+        }
+      : null,
   };
 }
 
 export async function getWalletWrappedData(
-  _walletAddress: string,
-  _period: WrappedPeriod = "weekly",
+  walletAddress: string,
+  period: WrappedPeriod = "weekly",
 ): Promise<WalletWrappedData | null> {
-  void _walletAddress;
-  void _period;
-  return null;
-}
+  const cleanAddr = walletAddress.trim();
+  if (!isValidSolanaAddress(cleanAddr)) return null;
 
-export async function getTraderBoardData(
-  _period: WrappedPeriod = "weekly",
-): Promise<TraderBoardSnapshot | null> {
-  void _period;
-  return null;
+  const cacheKey = `${cleanAddr}:${period}`;
+  const cached = walletWrappedCache.get(cacheKey);
+  if (cached && Date.now() - cached.fetchedAtMs < WALLET_WRAPPED_TTL_MS) {
+    return cached.data;
+  }
+
+  const inflight = inflightWalletWrapped.get(cacheKey);
+  if (inflight) return inflight;
+
+  const promise = (async (): Promise<WalletWrappedData | null> => {
+    const asOfIso = new Date().toISOString();
+    const tier = detectApiTier();
+    const analystKeyAvailable = tier === "analyst";
+
+    const { tokens: allTokens, dailyCandleCountByPool, solChart: storedSolChart } =
+      await loadCoreSnapshot();
+    const storage = await getReadyStorage();
+    const client = createCoinGeckoClient();
+
+    const solChart =
+      storedSolChart ?? (await client.fetchSolMarketChart(30).catch(() => null));
+
+    const allTrenchTokens = classifyTrenchTokens(allTokens, asOfIso, {
+      dailyCandleCountByPool,
+    });
+    const verdictByMint = new Map(
+      allTrenchTokens.map((t) => [t.tokenAddress, t.verdict]),
+    );
+    const rawTokenByAddr = new Map(allTokens.map((t) => [t.tokenAddress, t]));
+    const tokenMetadataByAddress = new Map<string, TokenMetadataEntry>(
+      allTrenchTokens.map((t) => [
+        t.tokenAddress,
+        {
+          symbol: t.symbol,
+          name: t.name,
+          reserveUsd: t.reserveUsd,
+          priceUsd: rawTokenByAddr.get(t.tokenAddress)?.priceUsd ?? null,
+          priceChange24hPct: t.priceChange24hPct,
+          verdict: t.verdict,
+          aliveNow: t.verdict === "survivor" || t.verdict === "zombie",
+        },
+      ]),
+    );
+
+    if (!analystKeyAvailable) {
+      const emptyData = buildWalletWrappedData({
+        walletAddress: cleanAddr,
+        period,
+        asOfIso,
+        analystKeyAvailable: false,
+        walletPnl: null,
+        balances: null,
+        trades: [],
+        truncatedTape: false,
+        tokenMetadataByAddress,
+        verdictByMint,
+        solChart,
+      });
+      return emptyData;
+    }
+
+    const windowMeta = getWrappedWindow(period, asOfIso);
+    const windowStartSec = Math.floor(Date.parse(windowMeta.windowStartIso) / 1000);
+    const windowEndSec = Math.floor(Date.parse(windowMeta.windowEndIso) / 1000);
+
+    const [walletPnl, balances, x4o2Identity] = await Promise.all([
+      client.fetchWalletPnl(cleanAddr, "realized_pnl_usd_desc").catch(() => null),
+      client.fetchWalletBalances(cleanAddr).catch(() => null),
+      fetchX4o2TraderIdentity(cleanAddr).catch(() => null),
+    ]);
+
+    // Bounded cursor pagination for wallet trades inside the requested period.
+    const allTrades: WalletTradeRecord[] = [];
+    let cursor: string | undefined;
+    let truncatedTape = false;
+    for (let page = 0; page < MAX_WALLET_TRADE_PAGES; page++) {
+      const res = await client
+        .fetchWalletTradesPage(cleanAddr, {
+          cursor,
+          from: windowStartSec,
+          to: windowEndSec,
+        })
+        .catch(() => ({ trades: [] as WalletTradeRecord[], nextCursor: null }));
+      allTrades.push(...res.trades);
+      if (!res.nextCursor || res.trades.length === 0) {
+        truncatedTape = false;
+        break;
+      }
+      const oldest = res.trades[res.trades.length - 1];
+      if (oldest && Date.parse(oldest.blockTimestamp) < windowStartSec * 1000) {
+        truncatedTape = false;
+        break;
+      }
+      cursor = res.nextCursor;
+      if (page === MAX_WALLET_TRADE_PAGES - 1) {
+        truncatedTape = true;
+      }
+    }
+
+    // Hydrate live reserve & 24h price change for traded tokens not in our local DB
+    const tradedMints = new Set<string>();
+    for (const tr of allTrades) {
+      if (!tokenMetadataByAddress.has(tr.fromTokenAddress)) {
+        tradedMints.add(tr.fromTokenAddress);
+      }
+      if (!tokenMetadataByAddress.has(tr.toTokenAddress)) {
+        tradedMints.add(tr.toTokenAddress);
+      }
+    }
+    if (tradedMints.size > 0) {
+      const batchPrices = await client
+        .fetchTokenPricesBatch([...tradedMints].slice(0, 30))
+        .catch(() => new Map());
+      for (const [mint, info] of batchPrices) {
+        const pnlRow = walletPnl?.tokenStats.find((s) => s.tokenAddress === mint);
+        tokenMetadataByAddress.set(mint, {
+          symbol: pnlRow?.symbol ?? mint.slice(0, 6),
+          name: pnlRow?.name ?? pnlRow?.symbol ?? mint.slice(0, 8),
+          reserveUsd: info.totalReserveUsd,
+          priceUsd: info.priceUsd,
+          priceChange24hPct: info.priceChange24hPct,
+          verdict: verdictByMint.get(mint) ?? null,
+          aliveNow:
+            info.totalReserveUsd !== null ? info.totalReserveUsd >= 1_000 : null,
+        });
+      }
+    }
+
+    const preliminary = buildWalletWrappedData({
+      walletAddress: cleanAddr,
+      period,
+      asOfIso,
+      analystKeyAvailable: true,
+      x4o2Identity,
+      walletPnl,
+      balances,
+      trades: allTrades,
+      truncatedTape,
+      tokenMetadataByAddress,
+      verdictByMint,
+      solChart,
+    });
+
+    const walletPnlTokenMap = new Map(
+      (walletPnl?.tokenStats ?? []).map((s) => [
+        s.tokenAddress,
+        {
+          averageBuyPriceUsd: s.averageBuyPriceUsd,
+          averageSellPriceUsd: s.averageSellPriceUsd,
+        },
+      ]),
+    );
+
+    const bestTarget =
+      preliminary.periodStats.bestTrade ??
+      preliminary.periodStats.tokenSummaries[0] ??
+      null;
+    const worstTarget =
+      preliminary.periodStats.worstTrade &&
+      preliminary.periodStats.worstTrade.tokenAddress !== bestTarget?.tokenAddress
+        ? preliminary.periodStats.worstTrade
+        : null;
+
+    const [bestTradeChart, worstTradeChart] = await Promise.all([
+      buildTradeChartReceipt(bestTarget, period, client, storage, walletPnlTokenMap),
+      buildTradeChartReceipt(worstTarget, period, client, storage, walletPnlTokenMap),
+    ]);
+
+    const fullData: WalletWrappedData = {
+      ...preliminary,
+      bestTradeChart,
+      worstTradeChart,
+    };
+
+    if (walletWrappedCache.size >= MAX_WALLET_CACHE_ENTRIES) {
+      const oldestKey = walletWrappedCache.keys().next().value;
+      if (oldestKey) walletWrappedCache.delete(oldestKey);
+    }
+    walletWrappedCache.set(cacheKey, {
+      data: fullData,
+      fetchedAtMs: Date.now(),
+    });
+    return fullData;
+  })().finally(() => {
+    inflightWalletWrapped.delete(cacheKey);
+  });
+
+  inflightWalletWrapped.set(cacheKey, promise);
+  return promise;
 }
