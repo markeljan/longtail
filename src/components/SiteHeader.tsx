@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Crosshair, Map as MapIcon, Search, Swords, Wallet } from "lucide-react";
+import { Crosshair, LogOut, Map as MapIcon, Search, Swords, Wallet } from "lucide-react";
 import { useState } from "react";
-import { isValidSolanaAddress, type WrappedPeriod } from "@/lib/contracts";
+import type { WrappedPeriod } from "@/lib/contracts";
 import { BrandMark } from "./BrandMark";
-import { formatDateUtc, formatPriceUsd } from "./Formatters";
+import { formatDateUtc, formatPriceUsd, shortAddress } from "./Formatters";
 import { GlobalTokenSearch } from "./GlobalTokenSearch";
+import { useConnectedSolanaWallet } from "./wallet/useSolanaWallet";
 
 export type PrimaryNavKey = "wrapped" | "traders" | "launchpads" | "report";
 
@@ -84,32 +85,7 @@ export function TrenchAvatar({
   );
 }
 
-interface SolanaPublicKeyLike {
-  toBase58?: () => string;
-  toString: () => string;
-}
-
-interface SolanaInjectedProvider {
-  publicKey?: SolanaPublicKeyLike | null;
-  connect: (options?: {
-    onlyIfTrusted?: boolean;
-  }) => Promise<{ publicKey?: SolanaPublicKeyLike } | void>;
-}
-
-function detectSolanaProvider(): SolanaInjectedProvider | null {
-  if (typeof window === "undefined") return null;
-  const win = window as unknown as {
-    solana?: SolanaInjectedProvider;
-    phantom?: { solana?: SolanaInjectedProvider };
-    solflare?: SolanaInjectedProvider;
-    backpack?: { solana?: SolanaInjectedProvider };
-  };
-  return (
-    win.phantom?.solana ?? win.solflare ?? win.backpack?.solana ?? win.solana ?? null
-  );
-}
-
-/** Read-only Phantom / Solflare / Backpack connect that routes to the wallet journey. */
+/** Read-only Phantom / Solflare / Backpack connect that persists connected state across pages. */
 export function WalletConnectButton({
   className = "",
 }: {
@@ -117,32 +93,58 @@ export function WalletConnectButton({
   className?: string;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const { connectedAddress, connectWallet, disconnectWallet } =
+    useConnectedSolanaWallet();
   const [status, setStatus] = useState<"idle" | "connecting" | "missing" | "error">(
     "idle",
   );
 
   async function handleConnect() {
-    const provider = detectSolanaProvider();
-    if (!provider) {
-      setStatus("missing");
-      window.setTimeout(() => setStatus("idle"), 3200);
+    setStatus("connecting");
+    const result = await connectWallet();
+    if ("address" in result) {
+      setStatus("idle");
+      router.push(`/wallet/${result.address}`);
       return;
     }
-    setStatus("connecting");
-    try {
-      const response = await provider.connect();
-      const key = response?.publicKey ?? provider.publicKey;
-      const pubkey = key?.toBase58?.() ?? key?.toString?.() ?? "";
-      if (!isValidSolanaAddress(pubkey)) {
-        setStatus("error");
-        return;
-      }
-      setStatus("idle");
-      router.push(`/wallet/${pubkey}`);
-    } catch {
-      setStatus("error");
-      window.setTimeout(() => setStatus("idle"), 3200);
-    }
+    setStatus(result.error === "missing" ? "missing" : "error");
+    window.setTimeout(() => setStatus("idle"), 3200);
+  }
+
+  if (connectedAddress) {
+    const viewingOwn = pathname?.startsWith(`/wallet/${connectedAddress}`);
+    return (
+      <div
+        className={`inline-flex h-9 shrink-0 items-center overflow-hidden rounded-lg border transition-colors ${
+          viewingOwn
+            ? "border-accent-emerald/70 bg-accent-emerald/15"
+            : "border-accent-emerald/45 bg-accent-emerald/10"
+        } ${className}`}
+      >
+        <Link
+          href={`/wallet/${connectedAddress}`}
+          prefetch={false}
+          title={`Connected wallet ${connectedAddress} — view your Trench Journey`}
+          className="inline-flex h-full items-center gap-1.5 whitespace-nowrap px-2.5 font-numeric text-xs font-semibold text-accent-emerald transition-colors hover:bg-accent-emerald/15"
+        >
+          <span
+            className="size-1.5 rounded-full bg-accent-emerald shadow-[0_0_8px_rgba(34,197,94,0.8)]"
+            aria-hidden="true"
+          />
+          <span>{shortAddress(connectedAddress, 4, 4)}</span>
+        </Link>
+        <button
+          type="button"
+          onClick={() => void disconnectWallet()}
+          aria-label="Disconnect wallet"
+          title="Disconnect wallet"
+          className="inline-flex h-full items-center justify-center border-l border-accent-emerald/25 px-2 text-accent-emerald/80 transition-colors hover:bg-accent-crimson/20 hover:text-accent-crimson"
+        >
+          <LogOut className="size-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    );
   }
 
   const label =

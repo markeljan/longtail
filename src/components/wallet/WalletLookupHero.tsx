@@ -16,6 +16,7 @@ import {
   type WrappedPeriod,
 } from "@/lib/contracts";
 import { formatSignedUsd, shortAddress } from "../Formatters";
+import { setConnectedWalletAddress } from "./useSolanaWallet";
 
 const STORAGE_KEY = "ditt:recent-wallets:v1";
 const WALLET_EVENT = "ditt-wallets-updated";
@@ -120,11 +121,10 @@ export function removeRecentWallet(address: string): void {
 
 export function buildWalletWrappedPath(
   address: string,
-  period: WrappedPeriod,
+  _period?: WrappedPeriod,
 ): string {
-  return period === "weekly"
-    ? `/wallet/${address}`
-    : `/wallet/${address}/${period}`;
+  void _period;
+  return `/wallet/${address}`;
 }
 
 interface SolanaPublicKeyLike {
@@ -249,6 +249,7 @@ export function WalletLookupHero({
         );
         return;
       }
+      setConnectedWalletAddress(pubkey);
       setAddressInput(pubkey);
       setWalletStatus(`Connected ${detected.name} (read-only public key).`);
       goToWallet(pubkey, detected.name);
