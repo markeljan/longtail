@@ -5,7 +5,7 @@ import { isPostgresConfigured } from "./storage";
 // Keep local SQLite workflows uncached across requests and keep private/user-specific
 // inputs out of the shared persistent cache.
 export const DEMO_DATA_TTL_SECONDS = 7 * 24 * 60 * 60;
-export const DEMO_DATA_TAG = "longtail-demo-data-v1";
+export const DEMO_DATA_TAG = "longtail-demo-data-v2";
 
 export function demoDataCache<Args extends unknown[], Result>(
   key: string,

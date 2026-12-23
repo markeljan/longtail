@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { demoDataCache } from "./demo-cache";
-import { collectSnapshotPages } from "./snapshot-pages";
+import { collectSnapshotPages, latestTokenSnapshotAt } from "./snapshot-pages";
 import { createCoinGeckoClient, detectApiTier } from "./coingecko";
 import {
   LAUNCHPAD_BY_SLUG,
@@ -166,7 +166,7 @@ const cachedTokenPage = demoDataCache("core-token-page", async (offset: number) 
 const cachedCoreMetadata = demoDataCache("core-metadata", async () => {
   const storage = await getReadyStorage();
   const [latestSync, counts, solChartRaw, categoriesRaw] = await Promise.all([
-    storage.getLatestSyncRun(),
+    storage.getLatestSyncRun(true),
     storage.countOhlcvCandlesByPool("day"),
     storage.getMetadata("sol_market_chart_30d"),
     storage.getMetadata("onchain_categories"),
@@ -272,9 +272,7 @@ export const getDashboardData = cache(
 
     const tier = detectApiTier();
     const tierReport = buildTierCapabilityReport(tier);
-    const asOfIso =
-      latestSync?.finishedAt ??
-      (tokens.length > 0 ? tokens[0].snapshotAt : null);
+    const asOfIso = latestTokenSnapshotAt(tokens);
 
     const outcomes = tokens.map((t) => t.outcome);
     const overallOutcomeCounts = summarizeOverallOutcomeCounts(tokens);
@@ -386,7 +384,6 @@ export const getLaunchpadPageData = cache(
     if (!launchpad) return null;
 
     const {
-      latestSync,
       tokens: allTokens,
       dailyCandleCountByPool,
       solPriceUsd,
@@ -395,9 +392,7 @@ export const getLaunchpadPageData = cache(
     const tokens = allTokens.filter((t) => t.launchpadSlug === slug);
     const tier = detectApiTier();
     const tierReport = buildTierCapabilityReport(tier);
-    const asOfIso =
-      latestSync?.finishedAt ??
-      (tokens.length > 0 ? tokens[0].snapshotAt : null);
+    const asOfIso = latestTokenSnapshotAt(tokens);
 
     const board = buildLaunchpadLeaderboard(tokens);
     const summary =
@@ -453,7 +448,6 @@ export const getLaunchpadPageData = cache(
 export const getTokenPageData = cache(
   async (address: string): Promise<TokenPageData | null> => {
     const {
-      latestSync,
       tokens: allTokens,
       dailyCandleCountByPool,
       solPriceUsd,
@@ -605,7 +599,7 @@ export const getTokenPageData = cache(
     }
 
     const tierReport = buildTierCapabilityReport(tier);
-    const asOfIso = latestSync?.finishedAt ?? token.snapshotAt;
+    const asOfIso = token.snapshotAt;
 
     const updatedCandleMap = new Map(dailyCandleCountByPool);
     if (dailyOhlcv.length > 0) {
@@ -615,7 +609,7 @@ export const getTokenPageData = cache(
     const classifyOptions = { dailyCandleCountByPool: updatedCandleMap };
     const allTrenchTokens = classifyTrenchTokens(
       allTokens,
-      asOfIso,
+      latestTokenSnapshotAt(allTokens) ?? asOfIso,
       classifyOptions,
     );
     const trenchToken =
@@ -682,12 +676,12 @@ export async function getLaunchpadOgData(
 
 export const getCohortOgData = cache(
   async (cohortKey: string): Promise<CohortOgData | null> => {
-    const { latestSync, tokens, dailyCandleCountByPool } =
+    const { tokens, dailyCandleCountByPool } =
       await loadCoreSnapshot();
 
     if (tokens.length === 0) return null;
 
-    const asOfIso = latestSync?.finishedAt ?? tokens[0].snapshotAt;
+    const asOfIso = latestTokenSnapshotAt(tokens) ?? tokens[0].snapshotAt;
     const weeklyCohorts = buildCohortSeries(tokens, { granularity: "week" });
     const dailyCohorts = buildCohortSeries(tokens, { granularity: "day" });
 
@@ -786,10 +780,10 @@ export function computeReadyDays(
 }
 
 export const getReadyDays = cache(async (): Promise<ReadyDayEntry[]> => {
-  const { latestSync, tokens, dailyCandleCountByPool } =
+  const { tokens, dailyCandleCountByPool } =
     await loadCoreSnapshot();
   if (tokens.length === 0) return [];
-  const asOfIso = latestSync?.finishedAt ?? tokens[0].snapshotAt;
+  const asOfIso = latestTokenSnapshotAt(tokens) ?? tokens[0].snapshotAt;
   const allTrenchTokens = classifyTrenchTokens(tokens, asOfIso, {
     dailyCandleCountByPool,
   });
@@ -798,12 +792,11 @@ export const getReadyDays = cache(async (): Promise<ReadyDayEntry[]> => {
 
 export const getTraderBoardByDay = cache(
   async (requestedDay?: string | null): Promise<TraderBoardSnapshot | null> => {
-    const { latestSync, tokens, dailyCandleCountByPool } =
+    const { tokens, dailyCandleCountByPool } =
       await loadCoreSnapshot();
     if (tokens.length === 0) return null;
 
-    const asOfIso =
-      latestSync?.finishedAt ?? tokens[0].snapshotAt ?? new Date().toISOString();
+    const asOfIso = latestTokenSnapshotAt(tokens) ?? tokens[0].snapshotAt ?? new Date().toISOString();
     const allTrenchTokens = classifyTrenchTokens(tokens, asOfIso, {
       dailyCandleCountByPool,
     });
@@ -919,7 +912,6 @@ export const getTraderBoardByDay = cache(
 export const getMarketDayData = cache(
   async (requestedDay?: string | null): Promise<MarketWrappedData | null> => {
     const {
-      latestSync,
       tokens,
       dailyCandleCountByPool,
       solPriceUsd,
@@ -930,9 +922,7 @@ export const getMarketDayData = cache(
     const storage = await getReadyStorage();
     const tier = detectApiTier();
     const tierReport = buildTierCapabilityReport(tier);
-    const asOfIso =
-      latestSync?.finishedAt ??
-      (tokens.length > 0 ? tokens[0].snapshotAt : null);
+    const asOfIso = latestTokenSnapshotAt(tokens);
 
     const allTrenchTokens = classifyTrenchTokens(tokens, asOfIso, {
       dailyCandleCountByPool,
@@ -1198,12 +1188,11 @@ export const getTraderBoardData = cache(
       return cached.data;
     }
 
-    const { latestSync, tokens } = await loadCoreSnapshot();
+    const { tokens } = await loadCoreSnapshot();
     if (tokens.length === 0) return null;
 
     const storage = await getReadyStorage();
-    const asOfIso =
-      latestSync?.finishedAt ?? tokens[0].snapshotAt ?? new Date().toISOString();
+    const asOfIso = latestTokenSnapshotAt(tokens) ?? tokens[0].snapshotAt ?? new Date().toISOString();
 
     // Candidate tokens prioritized by volume and reserve so we pick up enriched top_traders rows.
     const byVolume = [...tokens]
@@ -1473,7 +1462,6 @@ function selectTrenchMapNodes(
 export const getMarketWrappedData = cache(
   async (period: WrappedPeriod = "weekly"): Promise<MarketWrappedData> => {
     const {
-      latestSync,
       tokens,
       dailyCandleCountByPool,
       solPriceUsd,
@@ -1484,9 +1472,7 @@ export const getMarketWrappedData = cache(
     const storage = await getReadyStorage();
     const tier = detectApiTier();
     const tierReport = buildTierCapabilityReport(tier);
-    const asOfIso =
-      latestSync?.finishedAt ??
-      (tokens.length > 0 ? tokens[0].snapshotAt : null);
+    const asOfIso = latestTokenSnapshotAt(tokens);
 
     const allTrenchTokens = classifyTrenchTokens(tokens, asOfIso, {
       dailyCandleCountByPool,
@@ -1836,7 +1822,7 @@ export async function getWalletWrappedData(
     const tier = detectApiTier();
     const analystKeyAvailable = tier === "analyst";
 
-    const { latestSync, tokens: allTokens, dailyCandleCountByPool, solChart: storedSolChart } =
+    const { tokens: allTokens, dailyCandleCountByPool, solChart: storedSolChart } =
       await loadCoreSnapshot();
     const storage = await getReadyStorage();
     const client = createCoinGeckoClient();
@@ -1844,7 +1830,7 @@ export async function getWalletWrappedData(
     const solChart =
       storedSolChart ?? (await client.fetchSolMarketChart(30).catch(() => null));
 
-    const snapshotAsOf = latestSync?.finishedAt ?? nowIso;
+    const snapshotAsOf = latestTokenSnapshotAt(allTokens) ?? nowIso;
     const allTrenchTokens = classifyTrenchTokens(allTokens, snapshotAsOf, {
       dailyCandleCountByPool,
     });

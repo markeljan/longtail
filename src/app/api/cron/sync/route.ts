@@ -23,6 +23,9 @@ export async function GET(request: NextRequest) {
       enrichLimit: 40,
       apiBudgetMs: 90_000,
     });
+    if (summary.status === "error" || summary.tokensSynced === 0) {
+      return NextResponse.json({ ok: false, status: summary.status, error: "No new indexed tokens; existing snapshot retained" }, { status: 502 });
+    }
     invalidateAppDataCache();
     revalidateTag(DEMO_DATA_TAG, { expire: 0 });
     revalidatePath("/");
@@ -30,7 +33,7 @@ export async function GET(request: NextRequest) {
     revalidatePath("/traders");
     revalidatePath("/sitemap.xml");
     return NextResponse.json({
-      ok: summary.status !== "error",
+      ok: true,
       tier: summary.tier,
       status: summary.status,
       tokensSynced: summary.tokensSynced,

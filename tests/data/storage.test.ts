@@ -274,6 +274,19 @@ describe("storage/sqlite", () => {
       expect(latestRun?.solPriceUsd).toBe(72.23);
       expect(latestRun?.launchpadsCovered).toEqual(["pumpswap"]);
       expect(await storage.listRecentSyncRuns(5)).toHaveLength(1);
+      await storage.recordSyncRun({
+        ...latestRun!,
+        id: undefined,
+        startedAt: "2026-12-02T23:00:00Z",
+        finishedAt: "2026-12-02T23:01:00Z",
+        status: "error",
+        tokensSynced: 0,
+        ohlcvPoolsSynced: 0,
+        tokenInfosSynced: 0,
+        notes: "failed sync",
+      });
+      expect((await storage.getLatestSyncRun())?.status).toBe("error");
+      expect((await storage.getLatestSyncRun(true))?.finishedAt).toBe("2026-12-01T23:01:00Z");
 
       await storage.setMetadata("sol_price_usd", "72.23");
       expect(await storage.getMetadata("sol_price_usd")).toBe("72.23");

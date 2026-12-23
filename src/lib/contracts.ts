@@ -689,7 +689,7 @@ export interface StorageAdapter {
   /** Number of stored candles per pool address for one timeframe. */
   countOhlcvCandlesByPool(timeframe: "day" | "hour"): Promise<Map<string, number>>;
   getSnapshots(tokenAddress: string): Promise<TokenSnapshotPoint[]>;
-  getLatestSyncRun(): Promise<SyncRunRecord | null>;
+  getLatestSyncRun(dataOnly?: boolean): Promise<SyncRunRecord | null>;
   listRecentSyncRuns(limit?: number): Promise<SyncRunRecord[]>;
   getCacheEntry(cacheKey: string): Promise<CacheEntryRecord | null>;
   setCacheEntry(

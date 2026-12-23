@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { collectSnapshotPages } from "@/lib/snapshot-pages";
+import { collectSnapshotPages, latestTokenSnapshotAt } from "@/lib/snapshot-pages";
 
 describe("bounded persistent demo snapshot pages", () => {
   test("preserves stable order and all rows including the final partial page", async () => {
@@ -23,4 +23,14 @@ describe("bounded persistent demo snapshot pages", () => {
       throw new Error("quota unavailable");
     })).rejects.toThrow("quota unavailable");
   });
+});
+
+test("display freshness follows the latest dated token, not ordering or wall clock", () => {
+  expect(latestTokenSnapshotAt([
+    { snapshotAt: "2026-12-09T03:00:00Z" },
+    { snapshotAt: "2026-12-05T10:00:00Z" },
+    { snapshotAt: "invalid" },
+    { snapshotAt: "2026-12-10T01:00:00Z" },
+  ])).toBe("2026-12-10T01:00:00Z");
+  expect(latestTokenSnapshotAt([{ snapshotAt: null }])).toBeNull();
 });

@@ -923,10 +923,10 @@ export class PostgresStorageAdapter implements StorageAdapter {
     }));
   }
 
-  async getLatestSyncRun(): Promise<SyncRunRecord | null> {
+  async getLatestSyncRun(dataOnly = false): Promise<SyncRunRecord | null> {
     await this.init();
     const rows = await this.queryRows(
-      `SELECT * FROM sync_runs ORDER BY id DESC LIMIT 1`,
+      `SELECT * FROM sync_runs ${dataOnly ? "WHERE status IN ('success', 'partial') AND tokens_synced > 0 AND (notes IS NULL OR notes NOT LIKE 'Local rescore%')" : ""} ORDER BY id DESC LIMIT 1`,
     );
     return rows[0] ? mapRowToSyncRun(rows[0]) : null;
   }

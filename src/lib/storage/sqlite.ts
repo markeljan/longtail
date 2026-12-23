@@ -1018,10 +1018,10 @@ export class SqliteStorageAdapter implements StorageAdapter {
     }));
   }
 
-  async getLatestSyncRun(): Promise<SyncRunRecord | null> {
+  async getLatestSyncRun(dataOnly = false): Promise<SyncRunRecord | null> {
     const db = this.ensureDb();
     const row = db
-      .prepare("SELECT * FROM sync_runs ORDER BY id DESC LIMIT 1")
+      .prepare(`SELECT * FROM sync_runs ${dataOnly ? "WHERE status IN ('success', 'partial') AND tokens_synced > 0 AND (notes IS NULL OR notes NOT LIKE 'Local rescore%')" : ""} ORDER BY id DESC LIMIT 1`)
       .get() as SqlRow | undefined;
     return row ? mapRowToSyncRun(row) : null;
   }

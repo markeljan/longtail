@@ -748,16 +748,19 @@ export async function runSync(options: SyncCliOptions): Promise<SyncRunSummary> 
           ? "partial"
           : "success";
 
-    await storage.setMetadata("last_sync_at", finishedAt);
-    await storage.setMetadata("api_tier", tier);
-    if (solPriceUsd !== null) {
-      await storage.setMetadata("sol_price_usd", String(solPriceUsd));
-    }
-    if (solChart) {
-      await storage.setMetadata("sol_market_chart_30d", JSON.stringify(solChart));
-    }
-    if (categories !== null) {
-      await storage.setMetadata("onchain_categories", JSON.stringify(categories));
+    // Record failed attempts below but do not advance the published snapshot metadata.
+    if (status !== "error" && tokens.length > 0) {
+      await storage.setMetadata("last_sync_at", finishedAt);
+      await storage.setMetadata("api_tier", tier);
+      if (solPriceUsd !== null) {
+        await storage.setMetadata("sol_price_usd", String(solPriceUsd));
+      }
+      if (solChart) {
+        await storage.setMetadata("sol_market_chart_30d", JSON.stringify(solChart));
+      }
+      if (categories !== null) {
+        await storage.setMetadata("onchain_categories", JSON.stringify(categories));
+      }
     }
 
     await storage.recordSyncRun({
