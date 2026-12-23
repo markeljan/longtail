@@ -80,7 +80,7 @@ export function GlobalTokenSearch({ className = "" }: GlobalTokenSearchProps) {
   }, []);
 
   useEffect(() => {
-    if (!open && !trimmed) {
+    if (!open || !trimmed) {
       return;
     }
 
@@ -110,7 +110,7 @@ export function GlobalTokenSearch({ className = "" }: GlobalTokenSearchProps) {
           setLoading(false);
         }
       }
-    }, 200);
+    }, 600);
 
     return () => {
       controller.abort();
@@ -132,7 +132,7 @@ export function GlobalTokenSearch({ className = "" }: GlobalTokenSearchProps) {
         kind: "token_direct",
       });
     }
-    for (const item of results) {
+    for (const item of trimmed ? results : []) {
       list.push({
         key: `match-${item.tokenAddress}`,
         href: `/token/${item.tokenAddress}`,

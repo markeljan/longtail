@@ -124,7 +124,7 @@ export function TokenTradersArena({
   const [trades, setTrades] = useState(initialTrades);
   const [selected, setSelected] = useState<string | null>(null);
   const [auto, setAuto] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [fetchedAt, setFetchedAt] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -138,7 +138,6 @@ export function TokenTradersArena({
       const url = `/api/token/${token.tokenAddress}/live?pool=${encodeURIComponent(token.poolAddress)}`;
       const response = await fetch(url, {
         signal: abort.signal,
-        cache: "no-store",
       });
       if (!response.ok) throw new Error("Live radar unavailable");
       const payload: {
@@ -169,9 +168,7 @@ export function TokenTradersArena({
   }, [token.tokenAddress, token.poolAddress]);
 
   useEffect(() => {
-    const start = window.setTimeout(() => void radar(), 0);
     return () => {
-      window.clearTimeout(start);
       request.current?.abort();
       request.current = null;
     };
@@ -181,7 +178,7 @@ export function TokenTradersArena({
     if (!auto) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) void radar();
-    }, 45_000);
+    }, 300_000);
     return () => window.clearInterval(timer);
   }, [auto, radar]);
 
@@ -566,7 +563,7 @@ export function TokenTradersArena({
                   ? `Radar checked ${new Date(fetchedAt).toISOString().slice(11, 19)} UTC · ${trades.length} recent fills`
                   : loading
                     ? "Scanning the pool…"
-                    : "Awaiting live pool telemetry."}
+                    : "Snapshot shown. Refresh Live Radar to check current trades."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -586,9 +583,12 @@ export function TokenTradersArena({
               type="button"
               className={`${button} aria-pressed:border-emerald-400 aria-pressed:text-emerald-300`}
               aria-pressed={auto}
-              onClick={() => setAuto(!auto)}
+              onClick={() => {
+                if (!auto) void radar();
+                setAuto(!auto);
+              }}
             >
-              Auto · 45s
+              Auto · 5 min
             </button>
           </div>
         </div>

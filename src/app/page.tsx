@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { MarketWrappedView } from "@/components/wrapped/MarketWrappedView";
 import { getMarketDayData, getMarketWrappedData } from "@/lib/app-data";
 
-export const revalidate = 21600;
+export const revalidate = 604800;
 
 const DESCRIPTION =
   "Day in the Trenches — Daily Solana Trench Warfare Visualizer: explore today and past indexed UTC days of launchpad survival, live token traders, copycat clone swarms, and personal wallet journeys powered by CoinGecko API & GeckoTerminal.";

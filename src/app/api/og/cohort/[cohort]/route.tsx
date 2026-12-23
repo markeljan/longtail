@@ -6,7 +6,7 @@ import {
 import { getCohortOgData } from "@/lib/app-data";
 
 export const runtime = "nodejs";
-export const revalidate = 21600;
+export const revalidate = 604800;
 
 export async function GET(
   _request: Request,

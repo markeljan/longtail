@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { getReadyDays, getSitemapTokens } from "@/lib/app-data";
 import { SOLANA_LAUNCHPADS } from "@/lib/contracts";
 
-export const revalidate = 21600;
+export const revalidate = 604800;
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") ||

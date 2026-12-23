@@ -7,7 +7,7 @@ import { getTraderBoardByDay } from "@/lib/app-data";
 import { isIsoDay } from "@/lib/contracts";
 
 export const runtime = "nodejs";
-export const revalidate = 21600;
+export const revalidate = 604800;
 
 export async function GET(request: Request) {
   const url = new URL(request.url);

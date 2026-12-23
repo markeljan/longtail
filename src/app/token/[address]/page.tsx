@@ -18,7 +18,7 @@ import { HoldersChart } from "@/components/charts/HoldersChart";
 import { TokenTradersArena } from "@/components/visualizer/TokenTradersArena";
 import { getTokenPageData } from "@/lib/app-data";
 
-export const revalidate = 21600;
+export const revalidate = 604800;
 export function generateStaticParams() {
   return [];
 }

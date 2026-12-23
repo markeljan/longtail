@@ -1,6 +1,8 @@
 import "server-only";
 
 import { cache } from "react";
+import { demoDataCache } from "./demo-cache";
+import { collectSnapshotPages } from "./snapshot-pages";
 import { createCoinGeckoClient, detectApiTier } from "./coingecko";
 import {
   LAUNCHPAD_BY_SLUG,
@@ -71,7 +73,7 @@ import {
 
 const CORE_SNAPSHOT_TTL_MS = 5 * 60_000;
 const TRADER_BOARD_TTL_MS = 5 * 60_000;
-const WALLET_WRAPPED_TTL_MS = 10 * 60_000;
+const WALLET_WRAPPED_TTL_MS = 60 * 60_000;
 const MAX_WALLET_CACHE_ENTRIES = 60;
 const MAX_WALLET_TRADE_PAGES = 4;
 
@@ -106,10 +108,29 @@ export function invalidateAppDataCache(): void {
   inflightWalletWrapped.clear();
 }
 
+// Only public market-data reads are shared; wallet-specific computations stay
+// outside this cache. Each storage method already initializes itself on a miss.
+const cachedReads = {
+  getTokenPool: demoDataCache("token-pool", (address: string) => getStorage().getTokenPool(address)),
+  getTokenWithOutcome: demoDataCache("token-outcome", (address: string) => getStorage().getTokenWithOutcome(address)),
+  getOhlcvCandles: demoDataCache("ohlcv", (pool: string, timeframe: "day" | "hour") => getStorage().getOhlcvCandles(pool, timeframe)),
+  getSnapshots: demoDataCache("token-snapshots", (address: string) => getStorage().getSnapshots(address)),
+  getTokenHoldersChart: demoDataCache("holders-chart", (address: string, days: "7" | "30" | "max") => getStorage().getTokenHoldersChart(address, days)),
+  getTokenTopTraders: demoDataCache("top-traders", (address: string) => getStorage().getTokenTopTraders(address)),
+};
+
 async function getReadyStorage() {
   const storage = getStorage();
-  await storage.init();
-  return storage;
+  if (process.env.NODE_ENV !== "production" || !isPostgresConfigured()) return storage;
+  return new Proxy(storage, {
+    get(target, property) {
+      if (typeof property === "string" && Object.hasOwn(cachedReads, property)) {
+        return cachedReads[property as keyof typeof cachedReads];
+      }
+      const value = Reflect.get(target, property);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
 }
 
 function parseJsonSafe<T>(raw: string | null): T | null {
@@ -134,6 +155,38 @@ async function resolveSolPriceUsd(
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+// Limit each persistent cache entry; the complete token index can exceed the
+// platform's per-item size limit. Stable DB ordering makes offset pages deterministic
+// while ingest is paused. Keep a full ordered index (no sampling or invented data).
+const TOKEN_READ_PAGE_SIZE = 50;
+const cachedTokenPage = demoDataCache("core-token-page", async (offset: number) => {
+  const storage = await getReadyStorage();
+  return storage.listTokensWithOutcomes({ limit: TOKEN_READ_PAGE_SIZE, offset });
+});
+const cachedCoreMetadata = demoDataCache("core-metadata", async () => {
+  const storage = await getReadyStorage();
+  const [latestSync, counts, solChartRaw, categoriesRaw] = await Promise.all([
+    storage.getLatestSyncRun(),
+    storage.countOhlcvCandlesByPool("day"),
+    storage.getMetadata("sol_market_chart_30d"),
+    storage.getMetadata("onchain_categories"),
+  ]);
+  return {
+    latestSync,
+    counts: [...counts.entries()],
+    solPriceUsd: await resolveSolPriceUsd(storage, latestSync?.solPriceUsd),
+    solChartRaw,
+    categoriesRaw,
+  };
+});
+
+async function listSnapshotTokens(): Promise<TokenWithOutcome[]> {
+  if (process.env.NODE_ENV !== "production" || !isPostgresConfigured()) {
+    return (await getReadyStorage()).listTokensWithOutcomes();
+  }
+  return collectSnapshotPages(TOKEN_READ_PAGE_SIZE, cachedTokenPage);
+}
+
 async function loadCoreSnapshot(): Promise<CoreSnapshot> {
   const useMemoryTtl =
     process.env.NODE_ENV === "production" || isPostgresConfigured();
@@ -149,24 +202,12 @@ async function loadCoreSnapshot(): Promise<CoreSnapshot> {
     return inflightCoreSnapshot;
   }
   inflightCoreSnapshot = (async () => {
-    const storage = await getReadyStorage();
-    const [
-      latestSync,
-      tokens,
-      dailyCandleCountByPool,
-      solChartRaw,
-      categoriesRaw,
-    ] = await Promise.all([
-      storage.getLatestSyncRun(),
-      storage.listTokensWithOutcomes(),
-      storage.countOhlcvCandlesByPool("day"),
-      storage.getMetadata("sol_market_chart_30d"),
-      storage.getMetadata("onchain_categories"),
+    const [metadata, tokens] = await Promise.all([
+      cachedCoreMetadata(),
+      listSnapshotTokens(),
     ]);
-    const solPriceUsd = await resolveSolPriceUsd(
-      storage,
-      latestSync?.solPriceUsd,
-    );
+    const { latestSync, solPriceUsd, solChartRaw, categoriesRaw } = metadata;
+    const dailyCandleCountByPool = new Map(metadata.counts);
     const solChart = parseJsonSafe<SolMarketChart>(solChartRaw);
     const onchainCategories =
       parseJsonSafe<OnchainCategoryEntry[]>(categoriesRaw) ?? [];
@@ -865,7 +906,7 @@ export const getTraderBoardByDay = cache(
       ...baseSnapshot,
       selectedDay,
       readyDays,
-      windowLabel: isToday ? `${dayLabel} (UTC) · Today` : `${dayLabel} (UTC)`,
+      windowLabel: isToday ? `${dayLabel} (UTC) · Latest indexed day` : `${dayLabel} (UTC)`,
     };
 
     if (useMemoryTtl) {
@@ -925,7 +966,7 @@ export const getMarketDayData = cache(
 
     const dayLabel = selectedDay ? formatIsoDayLabel(selectedDay) : "Latest UTC Day";
     const periodWindowLabel = isToday
-      ? `${dayLabel} (UTC) · Today`
+      ? `${dayLabel} (UTC) · Latest indexed day`
       : `${dayLabel} (UTC)`;
 
     const allTimeSummary = buildTrenchDaySummary(allTrenchTokens, {
@@ -1813,7 +1854,8 @@ export async function getWalletWrappedData(
       requestedDay && readyDays.some((d) => d.date === requestedDay)
         ? requestedDay
         : latestDay;
-    const isToday = selectedDay === latestDay;
+    const isLatestIndexedDay = selectedDay === latestDay;
+    const isToday = selectedDay === nowIso.slice(0, 10);
     const asOfIso = isToday ? nowIso : `${selectedDay}T23:59:59.999Z`;
     const verdictByMint = new Map(
       allTrenchTokens.map((t) => [t.tokenAddress, t.verdict]),
@@ -1976,8 +2018,8 @@ export async function getWalletWrappedData(
         ...preliminary.periodStats,
         windowLabel:
           period === "daily"
-            ? isToday
-              ? `${formatIsoDayLabel(selectedDay)} (UTC) · Today`
+            ? isLatestIndexedDay
+              ? `${formatIsoDayLabel(selectedDay)} (UTC) · Latest indexed day`
               : `${formatIsoDayLabel(selectedDay)} (UTC)`
             : preliminary.periodStats.windowLabel,
         bestTrade: preliminary.periodStats.bestTrade

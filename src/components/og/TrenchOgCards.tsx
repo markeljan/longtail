@@ -22,8 +22,8 @@ import {
 
 export const OG_CACHE_HEADERS: Record<string, string> = {
   "Cache-Control":
-    "public, max-age=300, s-maxage=21600, stale-while-revalidate=86400",
-  "CDN-Cache-Control": "public, s-maxage=21600, stale-while-revalidate=86400",
+    "public, max-age=300, s-maxage=604800, stale-while-revalidate=86400",
+  "CDN-Cache-Control": "public, s-maxage=604800, stale-while-revalidate=86400",
 };
 
 let cachedBackdropUri: string | null | undefined;

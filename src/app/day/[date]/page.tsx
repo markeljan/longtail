@@ -6,7 +6,7 @@ import { MarketWrappedView } from "@/components/wrapped/MarketWrappedView";
 import { getMarketDayData, getReadyDays } from "@/lib/app-data";
 import { formatIsoDayLabel, isIsoDay } from "@/lib/contracts";
 
-export const revalidate = 21600;
+export const revalidate = 604800;
 
 type Props = { params: Promise<{ date: string }> };
 

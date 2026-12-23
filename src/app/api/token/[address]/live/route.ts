@@ -21,7 +21,7 @@ interface CachedLivePayload {
   cachedAtMs: number;
 }
 
-const LIVE_TRADES_TTL_MS = 45_000;
+const LIVE_TRADES_TTL_MS = 300_000;
 const liveCache = new Map<string, CachedLivePayload>();
 
 export async function GET(
@@ -50,19 +50,18 @@ export async function GET(
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
         },
       },
     );
   }
 
   try {
-    const storage = getStorage();
-    await storage.init();
-    const poolAddress =
-      (isValidSolanaAddress(queryPool) ? queryPool : null) ??
-      (await storage.getTokenPool(cleanAddr))?.poolAddress ??
-      null;
+    // The token page already supplies its validated pool; avoid opening the DB
+    // just to refresh recent CoinGecko trades. Resolve the pool only when absent.
+    const poolAddress = isValidSolanaAddress(queryPool)
+      ? queryPool
+      : (await getStorage().getTokenPool(cleanAddr))?.poolAddress ?? null;
 
     const client = createCoinGeckoClient();
 
@@ -123,7 +122,7 @@ export async function GET(
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60",
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
         },
       },
     );

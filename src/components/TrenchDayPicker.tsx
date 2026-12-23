@@ -210,7 +210,7 @@ export function TrenchDayPicker({
           <span>{displayLabel}</span>
           {isToday ? (
             <span className="rounded bg-accent-emerald/20 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent-emerald">
-              Today
+              Latest
             </span>
           ) : (
             <span className="rounded bg-accent-amber/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent-amber">
@@ -232,7 +232,7 @@ export function TrenchDayPicker({
         ) : (
           <span
             aria-disabled="true"
-            title="Latest indexed day (Today)"
+            title="Latest indexed day"
             className="inline-flex size-7 cursor-not-allowed items-center justify-center rounded-md text-text-muted/35"
           >
             <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -362,7 +362,7 @@ export function TrenchDayPicker({
                   onClick={() => setOpen(false)}
                   className="font-semibold text-accent-emerald hover:underline"
                 >
-                  Today →
+                  Latest →
                 </Link>
               ) : null}
             </div>

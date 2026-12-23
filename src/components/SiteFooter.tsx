@@ -20,7 +20,7 @@ export function SiteFooter() {
           aria-label="Footer"
           className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-text-secondary [&_a:hover]:text-accent-amber"
         >
-          <Link href="/">Today&apos;s Trench Map</Link>
+          <Link href="/">Latest Trench Map</Link>
           <Link href="/traders">Command Board</Link>
           <Link href="/launchpad/pump-fun">Launchpads</Link>
           <a

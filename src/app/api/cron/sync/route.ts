@@ -1,5 +1,6 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
+import { DEMO_DATA_TAG } from "@/lib/demo-cache";
 import { invalidateAppDataCache } from "@/lib/app-data";
 import { runSync } from "../../../../../scripts/sync";
 
@@ -23,6 +24,7 @@ export async function GET(request: NextRequest) {
       apiBudgetMs: 90_000,
     });
     invalidateAppDataCache();
+    revalidateTag(DEMO_DATA_TAG, { expire: 0 });
     revalidatePath("/");
     revalidatePath("/day/[date]", "page");
     revalidatePath("/traders");

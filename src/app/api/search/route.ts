@@ -55,6 +55,6 @@ export async function GET(request: NextRequest) {
       tokenMatch,
       tokens,
     },
-    { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
+    { headers: { "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400" } },
   );
 }
